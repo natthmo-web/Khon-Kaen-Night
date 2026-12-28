@@ -1,0 +1,284 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { assetUrl } from "./assets";
+import type { Booking, ChatMsg, Hours, Member, NightEvent, Notice, Review, Venue, VTable } from "./types";
+
+export const SUPABASE_URL = "https://xhmlirjwkndvtvjgkwbe.supabase.co";
+export const SUPABASE_KEY = "sb_publishable_kxYweoPIdapnPFs4z3sTog_KB-k5ZeG";
+
+const COVERS = [assetUrl("/covers/pub.jpg"), assetUrl("/covers/roof.jpg"), assetUrl("/covers/stage.jpg"), assetUrl("/covers/lounge.jpg")];
+
+let client: SupabaseClient | null = null;
+
+export async function getSb(): Promise<SupabaseClient> {
+  if (!client) {
+    const { createClient } = await import("@supabase/supabase-js");
+    client = createClient(SUPABASE_URL, SUPABASE_KEY, {
+      auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false },
+    });
+  }
+  return client;
+}
+
+export const ERROR_CODES = [
+  "not_authenticated",
+  "account_inactive",
+  "invalid_interval",
+  "invalid_contact",
+  "table_not_found",
+  "venue_not_available",
+  "guest_count_exceeds_capacity",
+  "venue_closed",
+  "table_unavailable",
+  "trial_expired",
+  "booking_not_found",
+  "not_cancellable",
+  "cancellation_window_closed",
+  "forbidden",
+  "invalid_status_transition",
+  "booking_expired",
+  "rejection_reason_required",
+  "admin_reason_required",
+  "venue_not_found",
+  "user_not_found",
+] as const;
+
+export function codeFrom(error: { message?: string; details?: string; hint?: string } | null): string {
+  const blob = `${error?.message ?? ""} ${error?.details ?? ""} ${error?.hint ?? ""}`;
+  for (const code of ERROR_CODES) if (blob.includes(code)) return code;
+  return "unknown";
+}
+
+function coverFor(id: string, url: string | null | undefined): string {
+  if (url && /^https?:/i.test(url)) return url;
+  let h = 0;
+  for (const c of id) h = (h + c.charCodeAt(0)) % COVERS.length;
+  return COVERS[h] ?? COVERS[0];
+}
+
+type VenueRow = {
+  id: string;
+  name_th: string | null;
+  name_en: string | null;
+  slug: string;
+  description_th: string | null;
+  description_en: string | null;
+  category: Venue["category"];
+  address: string | null;
+  district: string | null;
+  province: string | null;
+  latitude: number | null;
+  longitude: number | null;
+  phone: string | null;
+  cover_image_url: string | null;
+  status: string;
+  opening_hours: Hours | null;
+  price_level: number | null;
+  facilities: string[] | null;
+  line_id: string | null;
+  line_url?: string | null;
+  facebook_url?: string | null;
+  is_sponsored?: boolean | null;
+  sponsored_rank?: number | null;
+  plan: Venue["plan"] | null;
+  trial_ends_at: string | null;
+};
+
+function mapVenue(row: VenueRow): Venue | null {
+  if (row.status !== "approved") return null;
+  const price = row.price_level && row.price_level >= 1 && row.price_level <= 4 ? (row.price_level as 1 | 2 | 3 | 4) : 2;
+  const lineId = row.line_id ?? "";
+  return {
+    id: row.id,
+    name_th: row.name_th ?? "",
+    name_en: row.name_en ?? "",
+    slug: row.slug,
+    description_th: row.description_th ?? "",
+    description_en: row.description_en ?? "",
+    category: row.category,
+    address: row.address ?? "",
+    district: row.district ?? "",
+    province: row.province ?? "Khon Kaen",
+    latitude: row.latitude ?? 16.44,
+    longitude: row.longitude ?? 102.83,
+    phone: row.phone ?? "",
+    cover: coverFor(row.id, row.cover_image_url),
+    status: "approved",
+    opening_hours: row.opening_hours ?? {},
+    price_level: price,
+    facilities: row.facilities ?? [],
+    line_id: lineId,
+    line_url: row.line_url ?? (lineId ? `https://line.me/R/ti/p/${lineId.startsWith("@") ? lineId : `@${lineId}`}` : ""),
+    facebook_url: row.facebook_url ?? "",
+    is_sponsored: Boolean(row.is_sponsored),
+    sponsored_rank: row.sponsored_rank ?? null,
+    plan: row.plan ?? "active",
+    trial_ends_at: row.trial_ends_at,
+  };
+}
+
+function mapTables(rows: VTable[] | null): VTable[] {
+  return (rows ?? []).map((t) => ({
+    ...t,
+    position_x: Number(t.position_x),
+    position_y: Number(t.position_y),
+    width: Number(t.width),
+    height: Number(t.height),
+    rotation: Number(t.rotation ?? 0),
+    capacity: Number(t.capacity),
+  }));
+}
+
+export type PublicCatalog = {
+  venues: Venue[];
+  tables: VTable[];
+  events: NightEvent[];
+  reviews: Review[];
+};
+
+export type LiveSnapshot = PublicCatalog & {
+  userId: string;
+  email: string;
+  fullName: string;
+  phone: string;
+  role: string;
+  bookings: Booking[];
+  messages: ChatMsg[];
+  notices: Notice[];
+  favorites: { user_id: string; venue_id: string }[];
+  members: Member[];
+};
+
+let catalogInflight: Promise<{ ok: true; catalog: PublicCatalog } | { ok: false; message: string; code: string }> | null = null;
+
+export async function fetchPublicCatalog(): Promise<{ ok: true; catalog: PublicCatalog } | { ok: false; message: string; code: string }> {
+  if (catalogInflight) return catalogInflight;
+  catalogInflight = loadPublicCatalog().finally(() => {
+    catalogInflight = null;
+  });
+  return catalogInflight;
+}
+
+async function loadPublicCatalog(): Promise<{ ok: true; catalog: PublicCatalog } | { ok: false; message: string; code: string }> {
+  const sb = await getSb();
+  const [venuesRes, tablesRes, eventsRes, reviewsRes] = await Promise.all([
+    sb.from("venues").select("*").eq("status", "approved"),
+    sb.from("venue_tables").select("*").eq("is_active", true),
+    sb.from("events").select("id,venue_id,title_th,title_en,start_at,status").eq("status", "published"),
+    sb.from("venue_reviews").select("id,venue_id,user_id,rating,body,created_at"),
+  ]);
+  const firstError = [venuesRes, tablesRes, eventsRes].find((r) => r.error);
+  if (firstError?.error) {
+    return { ok: false, message: firstError.error.message, code: codeFrom(firstError.error) };
+  }
+  const venues = ((venuesRes.data ?? []) as VenueRow[]).map(mapVenue).filter((v): v is Venue => Boolean(v));
+  if (venues.length === 0) {
+    return { ok: false, message: "empty_catalog", code: "unknown" };
+  }
+  return {
+    ok: true,
+    catalog: {
+      venues,
+      tables: mapTables(tablesRes.data as VTable[] | null),
+      events: ((eventsRes.data ?? []) as NightEvent[]).filter((e) => Date.parse(e.start_at) > Date.now() - 6 * 3600 * 1000),
+      reviews: ((reviewsRes.data ?? []) as Omit<Review, "author_name">[]).map((r) => ({ ...r, author_name: "" })),
+    },
+  };
+}
+
+const availabilityCache = new Map<string, { at: number; ids: Set<string> }>();
+
+export async function fetchAvailableTableIds(
+  venueId: string,
+  start: Date,
+  end: Date,
+  guests: number,
+): Promise<Set<string> | null> {
+  const key = `${venueId}|${start.toISOString()}|${end.toISOString()}|${guests}`;
+  const hit = availabilityCache.get(key);
+  if (hit && Date.now() - hit.at < 30_000) return hit.ids;
+  try {
+    const sb = await getSb();
+    const { data, error } = await sb.rpc("get_available_tables", {
+      p_venue_id: venueId,
+      p_starts_at: start.toISOString(),
+      p_ends_at: end.toISOString(),
+      p_guest_count: guests,
+    });
+    if (error || !Array.isArray(data)) return null;
+    const ids = new Set(data.map((row: { id: string }) => row.id));
+    availabilityCache.set(key, { at: Date.now(), ids });
+    return ids;
+  } catch {
+    return null;
+  }
+}
+
+export async function fetchLive(): Promise<{ ok: true; snap: LiveSnapshot } | { ok: false; message: string; code: string }> {
+  const sb = await getSb();
+  const { data: sessionData, error: sessionError } = await sb.auth.getSession();
+  if (sessionError) return { ok: false, message: sessionError.message, code: codeFrom(sessionError) };
+  const user = sessionData.session?.user;
+  if (!user) return { ok: false, message: "not_authenticated", code: "not_authenticated" };
+
+  const catalog = await fetchPublicCatalog();
+  if (!catalog.ok) return catalog;
+
+  const [bookingsRes, messagesRes, noticesRes, favRes, memRes, profileRes] = await Promise.all([
+    sb.from("bookings").select("*").order("starts_at", { ascending: false }),
+    sb.from("venue_messages").select("*").order("created_at", { ascending: true }),
+    sb.from("notifications").select("*").order("created_at", { ascending: false }),
+    sb.from("favorites").select("user_id,venue_id"),
+    sb.from("venue_members").select("venue_id,user_id,role"),
+    sb.from("profiles").select("full_name,phone,role,preferred_language").eq("id", user.id).maybeSingle(),
+  ]);
+
+  const firstError = [bookingsRes, messagesRes, noticesRes, memRes, profileRes].find((r) => r.error);
+  if (firstError?.error) {
+    return { ok: false, message: firstError.error.message, code: codeFrom(firstError.error) };
+  }
+
+  const profile = profileRes.data as { full_name: string | null; phone: string | null; role: string | null } | null;
+
+  return {
+    ok: true,
+    snap: {
+      ...catalog.catalog,
+      userId: user.id,
+      email: user.email ?? "",
+      fullName: profile?.full_name ?? (user.user_metadata?.full_name as string) ?? "",
+      phone: profile?.phone ?? "",
+      role: profile?.role ?? "customer",
+      bookings: (bookingsRes.data ?? []) as Booking[],
+      messages: (messagesRes.data ?? []) as ChatMsg[],
+      notices: (noticesRes.data ?? []) as Notice[],
+      favorites: (favRes.data ?? []) as { user_id: string; venue_id: string }[],
+      members: (memRes.data ?? []) as Member[],
+    },
+  };
+}
+
+export async function signInLive(email: string, password: string) {
+  const sb = await getSb();
+  const { error } = await sb.auth.signInWithPassword({ email, password });
+  if (error) return { ok: false as const, message: error.message, code: codeFrom(error) };
+  return fetchLive();
+}
+
+export async function signUpLive(email: string, password: string, fullName: string, lang: "th" | "en") {
+  const sb = await getSb();
+  const { data, error } = await sb.auth.signUp({
+    email,
+    password,
+    options: { data: { full_name: fullName, preferred_language: lang } },
+  });
+  if (error) return { ok: false as const, message: error.message, code: codeFrom(error) };
+  if (!data.session) {
+    return { ok: false as const, message: "confirm_email", code: "confirm_email" };
+  }
+  return fetchLive();
+}
+
+export async function signOutLive() {
+  const sb = await getSb();
+  await sb.auth.signOut();
+}
