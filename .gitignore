@@ -1,0 +1,7 @@
+web-mvp/node_modules/
+web-mvp/dist/
+web-mvp/.output/
+web-mvp/pages-dist/
+web-mvp/.tanstack/
+.DS_Store
+web-mvp/.vercel/

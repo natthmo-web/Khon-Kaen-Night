@@ -4,8 +4,8 @@ on:
   push:
     branches: [main]
     paths:
-      - 'supabase/apps/mobile/**'
-      - '.github/workflows/deploy-web.yml'
+      - "web-mvp/**"
+      - ".github/workflows/deploy-web.yml"
   workflow_dispatch:
 
 permissions:
@@ -22,52 +22,30 @@ jobs:
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: supabase/apps/mobile
+        working-directory: web-mvp
     steps:
       - uses: actions/checkout@v4
 
-      - uses: subosito/flutter-action@v2
+      - uses: actions/setup-node@v4
         with:
-          channel: stable
-          cache: true
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web-mvp/package-lock.json
 
-      # Safety net: if supabase/apps/mobile has no web/ folder yet, generate it (index.html, manifest, icons).
-      - name: Add web platform if missing
-        run: |
-          if [ ! -d web ]; then
-            flutter create . --platforms=web --project-name khon_kaen_night
-          fi
+      - run: npm ci
 
-      - name: Write env.json from GitHub Secrets
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Build static SPA for GitHub Pages
         env:
-          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
-          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
-        run: |
-          test -n "$SUPABASE_URL" || { echo "Secret SUPABASE_URL is empty"; exit 1; }
-          test -n "$SUPABASE_ANON_KEY" || { echo "Secret SUPABASE_ANON_KEY is empty"; exit 1; }
-          # These key names must match what lib/core/env.dart reads with String.fromEnvironment.
-          jq -n --arg url "$SUPABASE_URL" --arg key "$SUPABASE_ANON_KEY" \
-            '{SUPABASE_URL: $url, SUPABASE_ANON_KEY: $key}' > env.json
-
-      - run: flutter pub get
-
-      - name: Generate localizations
-        run: flutter gen-l10n
-
-      - name: Build web
-        run: >
-          flutter build web --release
-          --base-href "/${{ github.event.repository.name }}/"
-          --pwa-strategy=none
-          --dart-define-from-file=env.json
-
-      # GitHub Pages cannot rewrite deep links; serving index.html as 404.html keeps them working.
-      - name: SPA fallback
-        run: cp build/web/index.html build/web/404.html
+          GITHUB_PAGES: "true"
+          PAGES_BASE: "/Khon-Kaen-Night/"
+        run: npm run build:pages
 
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: supabase/apps/mobile/build/web
+          path: web-mvp/pages-dist
 
   deploy:
     needs: build
