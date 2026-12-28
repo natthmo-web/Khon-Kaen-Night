@@ -1,0 +1,300 @@
+import { useEffect, useState } from "react";
+import { Link, useNavigate } from "@tanstack/react-router";
+import { Button, Field, TextArea } from "@/components/ui/button";
+import { useNight } from "@/components/kkn/provider";
+import { t, type CopyKey } from "@/lib/kkn/i18n";
+import { atBkk, bkkYmd, defaultNight, formatWhen } from "@/lib/kkn/time";
+import type { Booking } from "@/lib/kkn/types";
+import { cn } from "@/lib/cn";
+
+export function VenueDashboard() {
+  const n = useNight();
+  const navigate = useNavigate();
+  const [reason, setReason] = useState("");
+  const [rejecting, setRejecting] = useState<string | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const [titleTh, setTitleTh] = useState("");
+  const [titleEn, setTitleEn] = useState("");
+  const [desc, setDesc] = useState("");
+  const [editing, setEditing] = useState<string | null>(null);
+  const def = defaultNight(n.now ?? new Date());
+  const [ymd, setYmd] = useState(def.ymd);
+  const [hm, setHm] = useState(def.hm);
+  const [publish, setPublish] = useState(true);
+
+  useEffect(() => {
+    if (!n.ready) return;
+    if (n.mode === "live" && !n.signedIn) {
+      n.flash(t(n.lang, "needVenueLogin"));
+      void navigate({ to: "/venue/login" });
+      return;
+    }
+    if (!n.canStaff) {
+      n.flash(t(n.lang, "noVenuePermission"));
+      void navigate({ to: "/" });
+      return;
+    }
+    if (n.viewAs !== "staff") n.setViewAs("staff");
+  }, [n.ready, n.mode, n.signedIn, n.canStaff, n.lang, n.viewAs, n.setViewAs, n.flash, navigate]);
+
+  if (!n.ready || !n.canStaff) {
+    return (
+      <div className="grid min-h-dvh place-items-center px-4 text-sm text-muted">
+        {n.canStaff ? t(n.lang, "splash") : t(n.lang, "noVenuePermission")}
+      </div>
+    );
+  }
+
+  const venue = n.selectedVenueId ? n.venueById(n.selectedVenueId) : undefined;
+  const tables = n.tables.filter((tb) => tb.venue_id === n.selectedVenueId);
+  const queue = n.queue();
+
+  async function act(kind: "confirm" | "reject" | "complete" | "cancelStaff", id: string) {
+    setErr(null);
+    const res = await n.setStatus(
+      id,
+      kind === "confirm" ? "confirmed" : kind === "reject" ? "rejected" : kind === "complete" ? "completed" : "cancelled",
+      null,
+      kind === "reject" ? reason : null,
+    );
+    if (!res.ok) {
+      setErr(res.code === "forbidden" ? t(n.lang, "noVenuePermission") : t(n.lang, "err.unknown"));
+      return;
+    }
+    setRejecting(null);
+    setReason("");
+  }
+
+  async function savePromo() {
+    if (!n.selectedVenueId) return;
+    const res = await n.savePromo({
+      id: editing ?? undefined,
+      venueId: n.selectedVenueId,
+      titleTh,
+      titleEn,
+      descriptionTh: desc,
+      descriptionEn: desc,
+      startAt: atBkk(ymd, hm).toISOString(),
+      status: publish ? "published" : "draft",
+    });
+    if (!res.ok) {
+      setErr(res.code === "forbidden" ? t(n.lang, "noVenuePermission") : t(n.lang, "err.unknown"));
+      return;
+    }
+    setTitleTh("");
+    setTitleEn("");
+    setDesc("");
+    setEditing(null);
+    n.flash(t(n.lang, "saved"));
+  }
+
+  return (
+    <div className="bg-bg text-fg lg:grid lg:min-h-dvh lg:grid-cols-[minmax(0,1fr)_440px_minmax(0,1fr)]">
+      <aside className="hidden h-dvh flex-col justify-between px-12 py-14 lg:flex">
+        <div>
+          <p className="text-xs font-medium tracking-widest text-muted">KHON KAEN</p>
+          <h1 className="mt-4 max-w-md text-4xl font-medium tracking-tight">{t(n.lang, "venueDashboard")}</h1>
+          <p className="mt-4 max-w-sm text-sm leading-relaxed text-muted">{t(n.lang, "manageHint")}</p>
+        </div>
+        <p className="text-xs text-faint">{t(n.lang, "asideMeta")}</p>
+      </aside>
+      <div className="relative mx-auto flex h-dvh w-full max-w-[440px] flex-col overflow-x-hidden lg:border-x lg:border-white/10">
+        <header className="glass sticky top-0 z-20 shrink-0 px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3">
+          <div className="flex items-center justify-between gap-3">
+            <div>
+              <p className="text-base font-medium">{t(n.lang, "venueDashboard")}</p>
+              <p className="text-xs text-faint">{venue ? n.nameOf(venue) : t(n.lang, "pickVenue")}</p>
+            </div>
+            <Link to="/" className="text-xs text-champagne">
+              {t(n.lang, "backToFeed")}
+            </Link>
+          </div>
+          {n.banner ? (
+            <p className="mt-3 rounded-md bg-panel-2 px-3 py-2 text-sm" role="status">
+              {n.banner}
+            </p>
+          ) : null}
+        </header>
+        <main className="min-h-0 flex-1 overflow-y-auto px-4 py-4">
+          {n.staffVenues.length > 1 ? (
+            <label className="mb-4 block">
+              <span className="mb-1 block text-xs font-medium text-muted">{t(n.lang, "pickVenue")}</span>
+              <select
+                className="h-11 w-full rounded-md border border-line bg-panel px-3 text-sm"
+                value={n.selectedVenueId ?? ""}
+                onChange={(e) => n.setSelectedVenueId(e.target.value)}
+              >
+                {n.staffVenues.map((v) => (
+                  <option key={v.id} value={v.id}>
+                    {n.nameOf(v)}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ) : null}
+
+          <section>
+            <h2 className="text-sm font-medium">{t(n.lang, "queue")}</h2>
+            {err ? <p className="mt-2 text-sm text-bad">{err}</p> : null}
+            <ul className="mt-3 grid gap-3">
+              {queue.length === 0 ? <li className="text-sm text-muted">{t(n.lang, "emptyQueue")}</li> : null}
+              {queue.map((b) => (
+                <QueueCard
+                  key={b.id}
+                  booking={b}
+                  rejecting={rejecting === b.id}
+                  reason={reason}
+                  onReason={setReason}
+                  onRejectToggle={() => setRejecting(rejecting === b.id ? null : b.id)}
+                  onAct={act}
+                />
+              ))}
+            </ul>
+          </section>
+
+          <section className="mt-8">
+            <h2 className="text-sm font-medium">{t(n.lang, "tablesAvail")}</h2>
+            {n.canManage ? null : <p className="mt-2 text-xs text-muted">{t(n.lang, "staffOnlyTables")}</p>}
+            <ul className="mt-3 grid gap-2">
+              {tables.map((tb) => (
+                <li key={tb.id} className="flex items-center justify-between rounded-lg bg-panel px-3 py-2">
+                  <div>
+                    <p className="text-sm font-medium">{tb.name}</p>
+                    <p className="text-xs text-faint">
+                      {tb.is_active ? t(n.lang, "tableOpen") : t(n.lang, "tableClosed")} · {t(n.lang, "people", { n: tb.capacity })}
+                    </p>
+                  </div>
+                  <Button
+                    variant={tb.is_active ? "line" : "primary"}
+                    disabled={!n.canManage}
+                    onClick={() => void n.setTableActive(tb.id, !tb.is_active)}
+                  >
+                    {tb.is_active ? t(n.lang, "tableClosed") : t(n.lang, "tableOpen")}
+                  </Button>
+                </li>
+              ))}
+            </ul>
+          </section>
+
+          <section className="mt-8 mb-8">
+            <h2 className="text-sm font-medium">{t(n.lang, "promotions")}</h2>
+            <ul className="mt-3 grid gap-2">
+              {n.venueEvents.length === 0 ? <li className="text-sm text-muted">{t(n.lang, "emptyPromos")}</li> : null}
+              {n.venueEvents.map((ev) => (
+                <li key={ev.id} className="rounded-lg bg-panel p-3">
+                  <p className="text-sm font-medium">{n.lang === "th" ? ev.title_th || ev.title_en : ev.title_en || ev.title_th}</p>
+                  <p className="mt-1 text-xs text-faint tabular-nums">{formatWhen(ev.start_at, n.lang)}</p>
+                  <p className="mt-1 text-xs text-muted">{ev.status === "published" || !ev.status ? t(n.lang, "promoPublish") : t(n.lang, "promoDraft")}</p>
+                  {n.canManage ? (
+                    <Button
+                      className="mt-2"
+                      variant="quiet"
+                      onClick={() => {
+                        setEditing(ev.id);
+                        setTitleTh(ev.title_th);
+                        setTitleEn(ev.title_en);
+                        setDesc(ev.description_th ?? "");
+                        setYmd(bkkYmd(new Date(ev.start_at)));
+                        setPublish((ev.status ?? "published") === "published");
+                      }}
+                    >
+                      {t(n.lang, "save")}
+                    </Button>
+                  ) : null}
+                </li>
+              ))}
+            </ul>
+            {n.canManage ? (
+              <div className="mt-4 grid gap-3">
+                <p className="text-xs text-muted">{editing ? t(n.lang, "promoSave") : t(n.lang, "promoNew")}</p>
+                <Field label={t(n.lang, "promoTitleTh")} value={titleTh} onChange={(e) => setTitleTh(e.target.value)} />
+                <Field label={t(n.lang, "promoTitleEn")} value={titleEn} onChange={(e) => setTitleEn(e.target.value)} />
+                <TextArea label={t(n.lang, "note")} value={desc} onChange={(e) => setDesc(e.target.value)} />
+                <div className="grid grid-cols-2 gap-2">
+                  <Field label={t(n.lang, "date")} type="date" value={ymd} onChange={(e) => setYmd(e.target.value)} />
+                  <Field label={t(n.lang, "promoStart")} type="time" value={hm} onChange={(e) => setHm(e.target.value)} />
+                </div>
+                <label className="flex h-11 items-center gap-2 text-sm">
+                  <input type="checkbox" checked={publish} onChange={(e) => setPublish(e.target.checked)} />
+                  {t(n.lang, "promoPublish")}
+                </label>
+                <Button size="full" onClick={() => void savePromo()}>
+                  {t(n.lang, "promoSave")}
+                </Button>
+              </div>
+            ) : null}
+          </section>
+          <Button
+            variant="line"
+            size="full"
+            onClick={() => {
+              void n.disconnect().then(() => navigate({ to: "/" }));
+            }}
+          >
+            {t(n.lang, "signOut")}
+          </Button>
+        </main>
+      </div>
+      <div className="hidden lg:block" />
+    </div>
+  );
+}
+
+function QueueCard({
+  booking,
+  rejecting,
+  reason,
+  onReason,
+  onRejectToggle,
+  onAct,
+}: {
+  booking: Booking;
+  rejecting: boolean;
+  reason: string;
+  onReason: (v: string) => void;
+  onRejectToggle: () => void;
+  onAct: (kind: "confirm" | "reject" | "complete" | "cancelStaff", id: string) => Promise<void>;
+}) {
+  const n = useNight();
+  const table = n.tableById(booking.table_id);
+  return (
+    <li className="glass-card rounded-lg p-4">
+      <p className="text-sm font-medium">{booking.customer_name}</p>
+      <p className="mt-1 text-xs text-faint tabular-nums">
+        {booking.booking_reference} · {formatWhen(booking.starts_at, n.lang)}
+      </p>
+      <p className="mt-1 text-xs text-muted">
+        {t(n.lang, "table")} {table?.name ?? booking.table_id} · {booking.customer_phone}
+      </p>
+      <p className={cn("mt-2 text-xs", booking.status === "pending" ? "text-warn" : "text-muted")}>
+        {t(n.lang, `status_${booking.status}` as CopyKey)}
+      </p>
+      {booking.status === "pending" ? (
+        <div className="mt-3 grid gap-2">
+          <div className="grid grid-cols-2 gap-2">
+            <Button onClick={() => void onAct("confirm", booking.id)}>{t(n.lang, "confirm")}</Button>
+            <Button variant="line" onClick={onRejectToggle}>
+              {t(n.lang, "reject")}
+            </Button>
+          </div>
+          {rejecting ? (
+            <>
+              <Field label={t(n.lang, "reason")} value={reason} onChange={(e) => onReason(e.target.value)} />
+              <Button variant="danger" onClick={() => void onAct("reject", booking.id)}>
+                {t(n.lang, "reject")}
+              </Button>
+            </>
+          ) : null}
+        </div>
+      ) : null}
+      {booking.status === "confirmed" ? (
+        <div className="mt-3 grid grid-cols-2 gap-2">
+          <Button onClick={() => void onAct("complete", booking.id)}>{t(n.lang, "complete")}</Button>
+          <Button variant="line" onClick={() => void onAct("cancelStaff", booking.id)}>
+            {t(n.lang, "cancel")}
+          </Button>
+        </div>
+      ) : null}
+    </li>
+  );
+}

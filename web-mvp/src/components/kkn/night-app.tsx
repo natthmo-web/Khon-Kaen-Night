@@ -11,8 +11,9 @@ import {
   Star,
   UserRound,
 } from "lucide-react";
+import { Link } from "@tanstack/react-router";
 import { Button, Field, TextArea } from "@/components/ui/button";
-import { NightProvider, useNight, type View } from "@/components/kkn/provider";
+import { useNight, type View } from "@/components/kkn/provider";
 import type { CopyKey } from "@/lib/kkn/i18n";
 import { t, translateKey } from "@/lib/kkn/i18n";
 import { addDaysYmd, atBkk, bkkYmd, defaultNight, formatClock, formatDay, formatWhen, hoursLabel, START_SLOTS } from "@/lib/kkn/time";
@@ -28,15 +29,14 @@ function tabOf(view: View): View["name"] {
 }
 
 export function NightApp() {
-  return (
-    <NightProvider>
-      <Frame />
-    </NightProvider>
-  );
+  return <Frame />;
 }
 
 function Frame() {
   const n = useNight();
+  useEffect(() => {
+    if (n.viewAs !== "customer") n.setViewAs("customer");
+  }, [n.viewAs, n.setViewAs]);
   return (
     <div className="bg-bg text-fg lg:grid lg:min-h-dvh lg:grid-cols-[minmax(0,1fr)_440px_minmax(0,1fr)]">
       <aside className="hidden h-dvh flex-col justify-between px-12 py-14 lg:flex">
@@ -83,24 +83,20 @@ function Phone() {
             </button>
           </div>
         </div>
-        {n.canStaff ? (
-          <div className="mt-3 grid h-11 grid-cols-2 rounded-md bg-panel p-1">
-            <button
-              type="button"
-              className={cn("rounded-sm text-sm font-medium", n.viewAs === "customer" ? "bg-champagne text-ink" : "text-muted")}
-              onClick={() => n.setViewAs("customer")}
-            >
-              {t(n.lang, "customer")}
-            </button>
-            <button
-              type="button"
-              className={cn("rounded-sm text-sm font-medium", n.viewAs === "staff" ? "bg-violet text-fg" : "text-muted")}
-              onClick={() => n.setViewAs("staff")}
-            >
-              {t(n.lang, "staff")}
-            </button>
-          </div>
-        ) : null}
+        <div className="mt-3 grid h-11 grid-cols-2 gap-2">
+          <Link to="/login" className="flex items-center justify-center rounded-md bg-panel text-sm text-muted">
+            {t(n.lang, "customerLoginCta")}
+          </Link>
+          {n.canStaff ? (
+            <Link to="/venue" className="flex items-center justify-center rounded-md bg-violet text-sm text-fg">
+              {t(n.lang, "venueDashboard")}
+            </Link>
+          ) : (
+            <Link to="/venue/login" className="flex items-center justify-center rounded-md bg-panel text-sm text-muted">
+              {t(n.lang, "venueLoginCta")}
+            </Link>
+          )}
+        </div>
         {n.banner ? (
           <p className="mt-3 rounded-md bg-panel-2 px-3 py-2 text-sm text-fg" role="status">
             {n.banner}
@@ -616,96 +612,38 @@ function knownErr(lang: "th" | "en", code: string, message?: string): string {
 
 function BookingsScreen() {
   const n = useNight();
-  const [pane, setPane] = useState<"mine" | "queue">(n.viewAs === "staff" ? "queue" : "mine");
-  const [reason, setReason] = useState("");
-  const [rejecting, setRejecting] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
-  const rows = pane === "queue" ? n.queue() : n.myBookings();
+  const rows = n.myBookings();
 
-  async function act(kind: "confirm" | "reject" | "complete" | "cancel" | "cancelStaff", id: string) {
+  async function act(id: string) {
     setErr(null);
-    const res =
-      kind === "cancel"
-        ? await n.cancelMine(id)
-        : await n.setStatus(
-            id,
-            kind === "confirm" ? "confirmed" : kind === "reject" ? "rejected" : kind === "complete" ? "completed" : "cancelled",
-            null,
-            kind === "reject" ? reason : null,
-          );
+    const res = await n.cancelMine(id);
     if (!res.ok) {
       setErr(knownErr(n.lang, res.code, res.message));
       return;
     }
-    setRejecting(null);
-    setReason("");
-    const banner =
-      kind === "confirm"
-        ? "banner_confirmed"
-        : kind === "reject"
-          ? "banner_rejected"
-          : kind === "complete"
-            ? "banner_completed"
-            : "banner_cancelled";
-    n.flash(t(n.lang, banner));
+    n.flash(t(n.lang, "banner_cancelled"));
   }
 
   return (
     <div className="px-4 py-4">
-      <div className="grid h-11 grid-cols-2 rounded-md bg-panel p-1">
-        <button type="button" className={cn("rounded-sm text-sm", pane === "mine" ? "bg-champagne text-ink" : "text-muted")} onClick={() => setPane("mine")}>
-          {t(n.lang, "mine")}
-        </button>
-        <button
-          type="button"
-          className={cn("rounded-sm text-sm", pane === "queue" ? "bg-violet text-fg" : "text-muted")}
-          onClick={() => {
-            setPane("queue");
-            if (n.canStaff) n.setViewAs("staff");
-          }}
-        >
-          {t(n.lang, "queue")}
-        </button>
-      </div>
+      {n.canStaff ? (
+        <p className="mb-3 text-sm text-muted">
+          <Link to="/venue" className="text-champagne">
+            {t(n.lang, "venueDashboard")}
+          </Link>
+        </p>
+      ) : null}
       {err ? <p className="mt-3 text-sm text-bad">{err}</p> : null}
       <ul className="mt-4 grid gap-3">
-        {rows.length === 0 ? <li className="text-sm text-muted">{pane === "queue" ? t(n.lang, "emptyQueue") : t(n.lang, "emptyMine")}</li> : null}
+        {rows.length === 0 ? <li className="text-sm text-muted">{t(n.lang, "emptyMine")}</li> : null}
         {rows.map((b) => (
           <li key={b.id} className="glass-card rounded-lg p-4">
-            <BookingBody booking={b} staff={pane === "queue"} />
-            {pane === "mine" && (b.status === "pending" || b.status === "confirmed") ? (
-              <Button className="mt-3" variant="line" onClick={() => void act("cancel", b.id)}>
+            <BookingBody booking={b} staff={false} />
+            {b.status === "pending" || b.status === "confirmed" ? (
+              <Button className="mt-3" variant="line" onClick={() => void act(b.id)}>
                 {t(n.lang, "cancel")}
               </Button>
-            ) : null}
-            {pane === "queue" && b.status === "pending" ? (
-              <div className="mt-3 grid gap-2">
-                <div className="grid grid-cols-2 gap-2">
-                  <Button onClick={() => void act("confirm", b.id)}>{t(n.lang, "confirm")}</Button>
-                  <Button variant="line" onClick={() => setRejecting(rejecting === b.id ? null : b.id)}>
-                    {t(n.lang, "reject")}
-                  </Button>
-                </div>
-                {rejecting === b.id ? (
-                  <>
-                    <Field label={t(n.lang, "reason")} placeholder={t(n.lang, "reasonPh")} value={reason} onChange={(e) => setReason(e.target.value)} />
-                    <Button variant="danger" onClick={() => void act("reject", b.id)}>
-                      {t(n.lang, "reject")}
-                    </Button>
-                  </>
-                ) : null}
-                <Button variant="quiet" onClick={() => n.open({ name: "thread", venueId: b.venue_id, customerId: b.customer_id })}>
-                  {t(n.lang, "chat")}
-                </Button>
-              </div>
-            ) : null}
-            {pane === "queue" && b.status === "confirmed" ? (
-              <div className="mt-3 grid grid-cols-2 gap-2">
-                <Button onClick={() => void act("complete", b.id)}>{t(n.lang, "complete")}</Button>
-                <Button variant="line" onClick={() => void act("cancelStaff", b.id)}>
-                  {t(n.lang, "cancel")}
-                </Button>
-              </div>
             ) : null}
           </li>
         ))}
@@ -869,10 +807,7 @@ function AlertsScreen() {
 function ProfileScreen() {
   const n = useNight();
   const [form, setForm] = useState(n.contact);
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
   const [msg, setMsg] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
 
   useEffect(() => {
     setForm(n.contact);
@@ -906,37 +841,14 @@ function ProfileScreen() {
             {t(n.lang, "signOut")}
           </Button>
         ) : (
-          <>
-            <Field label={t(n.lang, "email")} type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} />
-            <Field label={t(n.lang, "password")} type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
-            <div className="grid grid-cols-2 gap-2">
-              <Button
-                disabled={busy}
-                onClick={() => {
-                  setBusy(true);
-                  void n.connect(email, password).then((res) => {
-                    setBusy(false);
-                    setMsg(res.ok ? t(n.lang, "live") : knownErr(n.lang, res.code, res.message));
-                  });
-                }}
-              >
-                {t(n.lang, "signIn")}
-              </Button>
-              <Button
-                variant="line"
-                disabled={busy}
-                onClick={() => {
-                  setBusy(true);
-                  void n.register(email, password).then((res) => {
-                    setBusy(false);
-                    setMsg(res.ok ? t(n.lang, "live") : knownErr(n.lang, res.code, res.message));
-                  });
-                }}
-              >
-                {t(n.lang, "signUp")}
-              </Button>
-            </div>
-          </>
+          <div className="grid grid-cols-2 gap-2">
+            <Link to="/login" className="flex h-11 items-center justify-center rounded-md bg-champagne text-sm font-medium text-ink">
+              {t(n.lang, "loginCustomerTitle")}
+            </Link>
+            <Link to="/venue/login" className="flex h-11 items-center justify-center rounded-md bg-violet text-sm font-medium text-fg">
+              {t(n.lang, "loginVenueTitle")}
+            </Link>
+          </div>
         )}
       </div>
       {n.mode === "demo" ? (

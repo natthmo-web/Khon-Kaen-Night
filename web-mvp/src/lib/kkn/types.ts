@@ -133,7 +133,13 @@ export type NightEvent = {
   title_th: string;
   title_en: string;
   start_at: string;
+  status?: "draft" | "published" | "cancelled" | "completed";
+  description_th?: string;
+  description_en?: string;
 };
+
+export type LoginSide = "customer" | "venue";
+export type DemoPersona = "guest" | "customer" | "staff";
 
 export type DemoDB = {
   bookings: Booking[];

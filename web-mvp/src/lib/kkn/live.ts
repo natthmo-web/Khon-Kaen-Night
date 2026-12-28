@@ -163,7 +163,7 @@ async function loadPublicCatalog(): Promise<{ ok: true; catalog: PublicCatalog }
   const [venuesRes, tablesRes, eventsRes, reviewsRes] = await Promise.all([
     sb.from("venues").select("*").eq("status", "approved"),
     sb.from("venue_tables").select("*").eq("is_active", true),
-    sb.from("events").select("id,venue_id,title_th,title_en,start_at,status").eq("status", "published"),
+    sb.from("events").select("id,venue_id,title_th,title_en,start_at,status,description_th,description_en").eq("status", "published"),
     sb.from("venue_reviews").select("id,venue_id,user_id,rating,body,created_at"),
   ]);
   const firstError = [venuesRes, tablesRes, eventsRes].find((r) => r.error);
@@ -179,7 +179,9 @@ async function loadPublicCatalog(): Promise<{ ok: true; catalog: PublicCatalog }
     catalog: {
       venues,
       tables: mapTables(tablesRes.data as VTable[] | null),
-      events: ((eventsRes.data ?? []) as NightEvent[]).filter((e) => Date.parse(e.start_at) > Date.now() - 6 * 3600 * 1000),
+      events: ((eventsRes.data ?? []) as NightEvent[])
+        .filter((e) => Date.parse(e.start_at) > Date.now() - 6 * 3600 * 1000)
+        .map((e) => ({ ...e, status: e.status ?? "published" })),
       reviews: ((reviewsRes.data ?? []) as Omit<Review, "author_name">[]).map((r) => ({ ...r, author_name: "" })),
     },
   };
@@ -238,23 +240,87 @@ export async function fetchLive(): Promise<{ ok: true; snap: LiveSnapshot } | { 
   }
 
   const profile = profileRes.data as { full_name: string | null; phone: string | null; role: string | null } | null;
+  const members = (memRes.data ?? []) as Member[];
+  const role = profile?.role ?? "customer";
+  const staffCatalog = await loadStaffCatalog(sb, user.id, role, members, catalog.catalog);
 
   return {
     ok: true,
     snap: {
-      ...catalog.catalog,
+      ...staffCatalog,
       userId: user.id,
       email: user.email ?? "",
       fullName: profile?.full_name ?? (user.user_metadata?.full_name as string) ?? "",
       phone: profile?.phone ?? "",
-      role: profile?.role ?? "customer",
+      role,
       bookings: (bookingsRes.data ?? []) as Booking[],
       messages: (messagesRes.data ?? []) as ChatMsg[],
       notices: (noticesRes.data ?? []) as Notice[],
       favorites: (favRes.data ?? []) as { user_id: string; venue_id: string }[],
-      members: (memRes.data ?? []) as Member[],
+      members,
     },
   };
+}
+
+async function loadStaffCatalog(
+  sb: SupabaseClient,
+  userId: string,
+  role: string,
+  members: Member[],
+  catalog: PublicCatalog,
+): Promise<PublicCatalog> {
+  const mine = members.filter((m) => m.user_id === userId);
+  const admin = role === "admin";
+  if (!admin && mine.length === 0 && role !== "venue_owner" && role !== "venue_staff") return catalog;
+  const venueIds = admin ? catalog.venues.map((v) => v.id) : [...new Set(mine.map((m) => m.venue_id))];
+  if (venueIds.length === 0) return catalog;
+  const [tablesRes, eventsRes] = await Promise.all([
+    sb.from("venue_tables").select("*").in("venue_id", venueIds),
+    sb.from("events").select("id,venue_id,title_th,title_en,start_at,status,description_th,description_en").in("venue_id", venueIds),
+  ]);
+  const tablesById = new Map(catalog.tables.map((tb) => [tb.id, tb]));
+  for (const tb of mapTables(tablesRes.data as VTable[] | null)) tablesById.set(tb.id, tb);
+  const eventsById = new Map(catalog.events.map((ev) => [ev.id, ev]));
+  for (const ev of (eventsRes.data ?? []) as NightEvent[]) eventsById.set(ev.id, ev);
+  return {
+    ...catalog,
+    tables: [...tablesById.values()],
+    events: [...eventsById.values()],
+  };
+}
+
+export async function setTableActiveLive(tableId: string, isActive: boolean) {
+  const sb = await getSb();
+  const { error } = await sb.from("venue_tables").update({ is_active: isActive }).eq("id", tableId);
+  if (error) return { ok: false as const, message: error.message, code: codeFrom(error) };
+  availabilityCache.clear();
+  return { ok: true as const };
+}
+
+export async function saveEventLive(input: {
+  id?: string;
+  venueId: string;
+  titleTh: string;
+  titleEn: string;
+  descriptionTh: string;
+  descriptionEn: string;
+  startAt: string;
+  status: "draft" | "published" | "cancelled";
+}) {
+  const sb = await getSb();
+  const row = {
+    venue_id: input.venueId,
+    title_th: input.titleTh.trim() || null,
+    title_en: input.titleEn.trim() || null,
+    description_th: input.descriptionTh.trim() || null,
+    description_en: input.descriptionEn.trim() || null,
+    start_at: input.startAt,
+    status: input.status,
+  };
+  const query = input.id ? sb.from("events").update(row).eq("id", input.id) : sb.from("events").insert(row);
+  const { error } = await query;
+  if (error) return { ok: false as const, message: error.message, code: codeFrom(error) };
+  return { ok: true as const };
 }
 
 export async function signInLive(email: string, password: string) {
