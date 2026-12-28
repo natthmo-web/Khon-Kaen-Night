@@ -352,6 +352,7 @@ export function demoEvents(now: Date): NightEvent[] {
     { id: "ev-stage", venue_id: "v-stage", title_th: "อินดี้ขอนแก่น", title_en: "Khon Kaen Indie", day: 0, hm: "21:00" },
     { id: "ev-roof", venue_id: "v-bueng", title_th: "เซสชันดาดฟ้า", title_en: "Rooftop Session", day: 1, hm: "19:00" },
     { id: "ev-casa", venue_id: "v-casa", title_th: "พาสต้าและแจ๊ส", title_en: "Pasta and Jazz", day: 2, hm: "18:30" },
+    { id: "ev-baan", venue_id: "v-baan-lao", title_th: "โปรโมชันบ้านเหล้า", title_en: "Baan Lao promo", day: 0, hm: "20:00" },
   ];
   return specs.map((s) => {
     let ymd = addDaysYmd(bkkYmd(now), s.day);
@@ -360,7 +361,14 @@ export function demoEvents(now: Date): NightEvent[] {
       ymd = addDaysYmd(ymd, 7);
       start = atBkk(ymd, s.hm);
     }
-    return { id: s.id, venue_id: s.venue_id, title_th: s.title_th, title_en: s.title_en, start_at: start.toISOString() };
+    return {
+      id: s.id,
+      venue_id: s.venue_id,
+      title_th: s.title_th,
+      title_en: s.title_en,
+      start_at: start.toISOString(),
+      status: "published" as const,
+    };
   });
 }
 

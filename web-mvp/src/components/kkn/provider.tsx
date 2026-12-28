@@ -9,13 +9,15 @@ import {
   updateBookingStatus,
   upsertReview,
 } from "@/lib/kkn/engine";
-import { DEMO_CUSTOMER_ID, DEMO_MEMBERS, DEMO_STAFF_ID, STORAGE_KEY } from "@/lib/kkn/ids";
+import { DEMO_CUSTOMER_ID, DEMO_MEMBERS, DEMO_STAFF_ID, STAFF_VENUE_ID, STORAGE_KEY } from "@/lib/kkn/ids";
 import {
   codeFrom,
   fetchAvailableTableIds,
   fetchLive,
   fetchPublicCatalog,
   getSb,
+  saveEventLive,
+  setTableActiveLive,
   signInLive,
   signOutLive,
   signUpLive,
@@ -23,7 +25,7 @@ import {
   type PublicCatalog,
 } from "@/lib/kkn/live";
 import { makeSeed } from "@/lib/kkn/seed";
-import type { Contact, DemoDB, Lang, Member, NightEvent, Venue, ViewAs, VTable } from "@/lib/kkn/types";
+import type { Contact, DemoDB, DemoPersona, Lang, LoginSide, Member, NightEvent, Venue, ViewAs, VTable } from "@/lib/kkn/types";
 
 export type View =
   | { name: "discover" }
@@ -46,6 +48,12 @@ type NightContextValue = {
   viewAs: ViewAs;
   setViewAs: (v: ViewAs) => void;
   canStaff: boolean;
+  canManage: boolean;
+  demoPersona: DemoPersona;
+  staffVenues: Venue[];
+  selectedVenueId: string | null;
+  setSelectedVenueId: (id: string) => void;
+  venueEvents: NightEvent[];
   selfId: string;
   venues: Venue[];
   tables: VTable[];
@@ -96,8 +104,20 @@ type NightContextValue = {
   saveReview: (venueId: string, rating: number, body: string) => Promise<Result>;
   markAlertsRead: () => Promise<void>;
   saveContact: (next: Contact) => Promise<Result>;
-  connect: (email: string, password: string) => Promise<Result>;
+  connect: (email: string, password: string, side?: LoginSide) => Promise<Result>;
   register: (email: string, password: string) => Promise<Result>;
+  enterDemo: (side: LoginSide) => void;
+  setTableActive: (tableId: string, isActive: boolean) => Promise<Result>;
+  savePromo: (input: {
+    id?: string;
+    venueId: string;
+    titleTh: string;
+    titleEn: string;
+    descriptionTh: string;
+    descriptionEn: string;
+    startAt: string;
+    status: "draft" | "published" | "cancelled";
+  }) => Promise<Result>;
   disconnect: () => Promise<void>;
   resetDemo: () => void;
   tableById: (id: string) => VTable | undefined;
@@ -139,7 +159,22 @@ type Blob = {
   viewAs: ViewAs;
   customer: Contact;
   staff: Contact;
+  demoPersona?: DemoPersona;
+  demoTables?: VTable[];
+  demoEvents?: NightEvent[];
+  selectedVenueId?: string | null;
 };
+
+function isVenueAccount(role: string, members: Member[], userId: string): boolean {
+  if (role === "admin" || role === "venue_owner" || role === "venue_staff") return true;
+  return members.some((m) => m.user_id === userId);
+}
+
+function canManageVenue(role: string, members: Member[], userId: string, venueId: string | null): boolean {
+  if (!venueId) return false;
+  if (role === "admin") return true;
+  return members.some((m) => m.user_id === userId && m.venue_id === venueId && (m.role === "owner" || m.role === "manager"));
+}
 
 export function NightProvider({ children }: { children: ReactNode }) {
   const [ready, setReady] = useState(false);
@@ -148,6 +183,10 @@ export function NightProvider({ children }: { children: ReactNode }) {
   const [viewAs, setViewAs] = useState<ViewAs>("customer");
   const [mode, setMode] = useState<"demo" | "live">("demo");
   const [demo, setDemo] = useState<DemoDB>(EMPTY);
+  const [demoPersona, setDemoPersona] = useState<DemoPersona>("guest");
+  const [demoTables, setDemoTables] = useState<VTable[]>(TABLES);
+  const [demoEventRows, setDemoEventRows] = useState<NightEvent[]>([]);
+  const [selectedVenueId, setSelectedVenueId] = useState<string | null>(STAFF_VENUE_ID);
   const [live, setLive] = useState<LiveSnapshot | null>(null);
   const [catalog, setCatalog] = useState<PublicCatalog | null>(null);
   const [liveFree, setLiveFree] = useState<Record<string, string[]>>({});
@@ -182,7 +221,11 @@ export function NightProvider({ children }: { children: ReactNode }) {
         if (blob?.v === 1 && blob.db) {
           setDemo(blob.db);
           setLangState(blob.lang === "en" ? "en" : "th");
-          setViewAs(blob.viewAs === "staff" ? "staff" : "customer");
+          setDemoPersona(blob.demoPersona === "staff" || blob.demoPersona === "customer" ? blob.demoPersona : "guest");
+          setViewAs(blob.demoPersona === "staff" ? "staff" : "customer");
+          if (blob.demoTables?.length) setDemoTables(blob.demoTables);
+          if (blob.demoEvents?.length) setDemoEventRows(blob.demoEvents);
+          if (blob.selectedVenueId) setSelectedVenueId(blob.selectedVenueId);
           if (blob.customer?.full_name) setCustomer(blob.customer);
           if (blob.staff?.full_name) setStaffContact(blob.staff);
         } else setDemo(makeSeed(new Date()));
@@ -196,13 +239,21 @@ export function NightProvider({ children }: { children: ReactNode }) {
     setReady(true);
     void (async () => {
       try {
+        let keepDemo = false;
+        try {
+          const stored = localStorage.getItem(STORAGE_KEY);
+          const parsed = stored ? (JSON.parse(stored) as Blob) : null;
+          keepDemo = parsed?.demoPersona === "staff" || parsed?.demoPersona === "customer";
+        } catch {
+          keepDemo = false;
+        }
         const cached = readCatalogCache();
-        if (!cancel && cached) {
+        if (!cancel && cached && !keepDemo) {
           setCatalog(cached);
           setMode("live");
         }
         const publicCatalog = await fetchPublicCatalog();
-        if (!cancel && publicCatalog.ok) {
+        if (!cancel && publicCatalog.ok && !keepDemo) {
           setCatalog(publicCatalog.catalog);
           writeCatalogCache(publicCatalog.catalog);
           setMode("live");
@@ -213,6 +264,7 @@ export function NightProvider({ children }: { children: ReactNode }) {
         const loaded = await fetchLive();
         if (cancel || !loaded.ok) return;
         setLive(loaded.snap);
+        setDemoPersona("guest");
         setCatalog({
           venues: loaded.snap.venues,
           tables: loaded.snap.tables,
@@ -234,13 +286,25 @@ export function NightProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!ready || mode !== "demo" || !now) return;
     setDemo((d) => expireOverdue(d, now));
+    setDemoEventRows((rows) => (rows.length ? rows : demoEvents(now)));
   }, [ready, mode, now]);
 
   useEffect(() => {
     if (!ready) return;
-    const blob: Blob = { v: 1, db: demo, lang, viewAs, customer, staff: staffContact };
+    const blob: Blob = {
+      v: 1,
+      db: demo,
+      lang,
+      viewAs,
+      customer,
+      staff: staffContact,
+      demoPersona,
+      demoTables,
+      demoEvents: demoEventRows,
+      selectedVenueId,
+    };
     localStorage.setItem(STORAGE_KEY, JSON.stringify(blob));
-  }, [ready, demo, lang, viewAs, customer, staffContact]);
+  }, [ready, demo, lang, viewAs, customer, staffContact, demoPersona, demoTables, demoEventRows, selectedVenueId]);
 
   useEffect(() => {
     // Signed-out visitors only need the public catalog. Realtime is for a session.
@@ -277,16 +341,32 @@ export function NightProvider({ children }: { children: ReactNode }) {
   const db = demo;
   const signedIn = Boolean(live?.userId);
   const venues = mode === "live" ? (live?.venues ?? catalog?.venues ?? VENUES) : VENUES;
-  const tables = mode === "live" ? (live?.tables ?? catalog?.tables ?? TABLES) : TABLES;
-  const members: Member[] = mode === "live" && live ? live.members : mode === "live" ? [] : DEMO_MEMBERS;
+  const tables = mode === "live" ? (live?.tables ?? catalog?.tables ?? TABLES) : demoTables;
+  const members: Member[] = mode === "live" && live ? live.members : mode === "live" ? [] : demoPersona === "staff" ? DEMO_MEMBERS : [];
   const customerActor = mode === "live" && live ? live.userId : DEMO_CUSTOMER_ID;
   const staffActor = mode === "live" && live ? live.userId : DEMO_STAFF_ID;
-  const canStaff = members.some((m) => m.user_id === staffActor);
+  const canStaff =
+    mode === "live" && live
+      ? isVenueAccount(live.role, live.members, live.userId)
+      : mode === "demo" && demoPersona === "staff";
+  const staffVenueIds = useMemo(() => {
+    if (mode === "live" && live) {
+      if (live.role === "admin") return (live.venues ?? []).map((v) => v.id);
+      return [...new Set(live.members.filter((m) => m.user_id === live.userId).map((m) => m.venue_id))];
+    }
+    if (mode === "demo" && demoPersona === "staff") return [STAFF_VENUE_ID];
+    return [];
+  }, [mode, live, demoPersona]);
+  const effectiveVenueId =
+    selectedVenueId && staffVenueIds.includes(selectedVenueId) ? selectedVenueId : (staffVenueIds[0] ?? null);
+  const canManage =
+    mode === "demo"
+      ? demoPersona === "staff" && effectiveVenueId === STAFF_VENUE_ID
+      : Boolean(live && canManageVenue(live.role, live.members, live.userId, effectiveVenueId));
+  const allEvents = mode === "live" ? (live?.events ?? catalog?.events ?? []) : demoEventRows.length ? demoEventRows : now ? demoEvents(now) : [];
   const events = useMemo(() => {
-    if (mode === "live") return live?.events ?? catalog?.events ?? [];
-    if (!now) return [];
-    return demoEvents(now);
-  }, [mode, live, catalog, now]);
+    return allEvents.filter((e) => (e.status ?? "published") === "published");
+  }, [allEvents]);
 
   const noticeUser = viewAs === "staff" && canStaff ? staffActor : customerActor;
   const reviews = mode === "live" ? (live?.reviews ?? catalog?.reviews ?? []) : db.reviews;
@@ -306,10 +386,16 @@ export function NightProvider({ children }: { children: ReactNode }) {
       }
     },
     mode,
-    signedIn,
+    signedIn: signedIn || (mode === "demo" && demoPersona !== "guest"),
     viewAs,
     setViewAs,
     canStaff,
+    canManage,
+    demoPersona,
+    staffVenues: venues.filter((v) => staffVenueIds.includes(v.id)),
+    selectedVenueId: effectiveVenueId,
+    setSelectedVenueId,
+    venueEvents: allEvents.filter((e) => e.venue_id === effectiveVenueId),
     selfId: customerActor,
     venues,
     tables,
@@ -376,6 +462,7 @@ export function NightProvider({ children }: { children: ReactNode }) {
     queue: () =>
       bookings
         .filter((b) => members.some((m) => m.venue_id === b.venue_id && m.user_id === staffActor))
+        .filter((b) => !effectiveVenueId || b.venue_id === effectiveVenueId)
         .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at)),
     notices: () => noticeRows.filter((n) => n.user_id === noticeUser),
     unread: noticeRows.filter((n) => n.user_id === noticeUser && !n.is_read).length,
@@ -418,7 +505,7 @@ export function NightProvider({ children }: { children: ReactNode }) {
       const actorId = DEMO_CUSTOMER_ID;
       let code = "";
       setDemo((d) => {
-        const result = requestBooking(d, VENUES, TABLES, DEMO_MEMBERS, { ...input, actorId }, now ?? new Date());
+        const result = requestBooking(d, VENUES, demoTables, DEMO_MEMBERS, { ...input, actorId }, now ?? new Date());
         if (!result.ok) {
           code = result.code;
           return d;
@@ -463,7 +550,16 @@ export function NightProvider({ children }: { children: ReactNode }) {
       }
       let code = "";
       setDemo((d) => {
-        const result = updateBookingStatus(d, DEMO_MEMBERS, DEMO_STAFF_ID, bookingId, status, note, reason, now ?? new Date());
+        const result = updateBookingStatus(
+          d,
+          demoPersona === "staff" ? DEMO_MEMBERS : [],
+          DEMO_STAFF_ID,
+          bookingId,
+          status,
+          note,
+          reason,
+          now ?? new Date(),
+        );
         if (!result.ok) {
           code = result.code;
           return d;
@@ -558,7 +654,7 @@ export function NightProvider({ children }: { children: ReactNode }) {
       else setCustomer(next);
       return { ok: true };
     },
-    connect: async (email, password) => {
+    connect: async (email, password, side = "customer") => {
       const res = await signInLive(email, password);
       if (!res.ok) return { ok: false, code: res.code, message: res.message };
       setLive(res.snap);
@@ -569,6 +665,21 @@ export function NightProvider({ children }: { children: ReactNode }) {
         reviews: res.snap.reviews,
       });
       setMode("live");
+      setDemoPersona("guest");
+      if (side === "venue") {
+        if (!isVenueAccount(res.snap.role, res.snap.members, res.snap.userId)) {
+          setViewAs("customer");
+          setStack([{ name: "discover" }]);
+          return { ok: false, code: "no_venue_permission", message: "no_venue_permission" };
+        }
+        const ids =
+          res.snap.role === "admin"
+            ? res.snap.venues.map((v) => v.id)
+            : [...new Set(res.snap.members.filter((m) => m.user_id === res.snap.userId).map((m) => m.venue_id))];
+        setSelectedVenueId(ids[0] ?? null);
+        setViewAs("staff");
+        return { ok: true };
+      }
       setViewAs("customer");
       setStack([{ name: "discover" }]);
       return { ok: true };
@@ -584,12 +695,70 @@ export function NightProvider({ children }: { children: ReactNode }) {
         reviews: res.snap.reviews,
       });
       setMode("live");
+      setDemoPersona("guest");
+      setViewAs("customer");
       setStack([{ name: "discover" }]);
+      return { ok: true };
+    },
+    enterDemo: (side) => {
+      setMode("demo");
+      setLive(null);
+      void signOutLive();
+      if (side === "venue") {
+        setDemoPersona("staff");
+        setViewAs("staff");
+        setSelectedVenueId(STAFF_VENUE_ID);
+        return;
+      }
+      setDemoPersona("customer");
+      setViewAs("customer");
+      setStack([{ name: "discover" }]);
+    },
+    setTableActive: async (tableId, isActive) => {
+      const table = tables.find((tb) => tb.id === tableId);
+      if (!table) return { ok: false, code: "table_not_found" };
+      if (mode === "live") {
+        if (!live) return { ok: false, code: "not_authenticated" };
+        if (!canManageVenue(live.role, live.members, live.userId, table.venue_id)) return { ok: false, code: "forbidden" };
+        const res = await setTableActiveLive(tableId, isActive);
+        if (!res.ok) return { ok: false, code: res.code, message: res.message };
+        await reload();
+        return { ok: true };
+      }
+      if (demoPersona !== "staff" || table.venue_id !== STAFF_VENUE_ID) return { ok: false, code: "forbidden" };
+      setDemoTables((rows) => rows.map((tb) => (tb.id === tableId ? { ...tb, is_active: isActive } : tb)));
+      return { ok: true };
+    },
+    savePromo: async (input) => {
+      if (!input.titleTh.trim() && !input.titleEn.trim()) return { ok: false, code: "invalid_contact" };
+      if (mode === "live") {
+        if (!live) return { ok: false, code: "not_authenticated" };
+        if (!canManageVenue(live.role, live.members, live.userId, input.venueId)) return { ok: false, code: "forbidden" };
+        const res = await saveEventLive(input);
+        if (!res.ok) return { ok: false, code: res.code, message: res.message };
+        await reload();
+        return { ok: true };
+      }
+      if (demoPersona !== "staff" || input.venueId !== STAFF_VENUE_ID) return { ok: false, code: "forbidden" };
+      setDemoEventRows((rows) => {
+        const next: NightEvent = {
+          id: input.id ?? `ev-${crypto.randomUUID().slice(0, 8)}`,
+          venue_id: input.venueId,
+          title_th: input.titleTh.trim(),
+          title_en: input.titleEn.trim(),
+          description_th: input.descriptionTh.trim(),
+          description_en: input.descriptionEn.trim(),
+          start_at: input.startAt,
+          status: input.status,
+        };
+        return input.id ? rows.map((ev) => (ev.id === input.id ? next : ev)) : [next, ...rows];
+      });
       return { ok: true };
     },
     disconnect: async () => {
       await signOutLive();
       setLive(null);
+      setDemoPersona("guest");
       setViewAs("customer");
       setStack([{ name: "discover" }]);
       const publicCatalog = await fetchPublicCatalog();
@@ -601,7 +770,12 @@ export function NightProvider({ children }: { children: ReactNode }) {
       }
     },
     resetDemo: () => {
-      setDemo(makeSeed(new Date()));
+      const fresh = new Date();
+      setDemo(makeSeed(fresh));
+      setDemoTables(TABLES);
+      setDemoEventRows(demoEvents(fresh));
+      setDemoPersona("guest");
+      setSelectedVenueId(STAFF_VENUE_ID);
       setMode("demo");
       setViewAs("customer");
       setLive(null);

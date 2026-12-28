@@ -10,33 +10,70 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as LoginRouteImport } from './routes/login'
+import { Route as VenueRouteImport } from './routes/venue'
+import { Route as VenueIndexRouteImport } from './routes/venue.index'
+import { Route as VenueLoginRouteImport } from './routes/venue.login'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const LoginRoute = LoginRouteImport.update({
+  id: '/login',
+  path: '/login',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const VenueRoute = VenueRouteImport.update({
+  id: '/venue',
+  path: '/venue',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const VenueIndexRoute = VenueIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => VenueRoute,
+} as any)
+const VenueLoginRoute = VenueLoginRouteImport.update({
+  id: '/login',
+  path: '/login',
+  getParentRoute: () => VenueRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/login': typeof LoginRoute
+  '/venue': typeof VenueRouteWithChildren
+  '/venue/login': typeof VenueLoginRoute
+  '/venue/': typeof VenueIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/login': typeof LoginRoute
+  '/venue/login': typeof VenueLoginRoute
+  '/venue': typeof VenueIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/login': typeof LoginRoute
+  '/venue': typeof VenueRouteWithChildren
+  '/venue/login': typeof VenueLoginRoute
+  '/venue/': typeof VenueIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/'
+  fullPaths: '/' | '/login' | '/venue' | '/venue/login' | '/venue/'
   fileRoutesByTo: FileRoutesByTo
-  to: '/'
-  id: '__root__' | '/'
+  to: '/' | '/login' | '/venue/login' | '/venue'
+  id: '__root__' | '/' | '/login' | '/venue' | '/venue/login' | '/venue/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  LoginRoute: typeof LoginRoute
+  VenueRoute: typeof VenueRouteWithChildren
 }
 
 declare module '@tanstack/react-router' {
@@ -48,11 +85,53 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/login': {
+      id: '/login'
+      path: '/login'
+      fullPath: '/login'
+      preLoaderRoute: typeof LoginRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/venue': {
+      id: '/venue'
+      path: '/venue'
+      fullPath: '/venue'
+      preLoaderRoute: typeof VenueRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/venue/': {
+      id: '/venue/'
+      path: '/'
+      fullPath: '/venue/'
+      preLoaderRoute: typeof VenueIndexRouteImport
+      parentRoute: typeof VenueRoute
+    }
+    '/venue/login': {
+      id: '/venue/login'
+      path: '/login'
+      fullPath: '/venue/login'
+      preLoaderRoute: typeof VenueLoginRouteImport
+      parentRoute: typeof VenueRoute
+    }
   }
 }
 
+interface VenueRouteChildren {
+  VenueLoginRoute: typeof VenueLoginRoute
+  VenueIndexRoute: typeof VenueIndexRoute
+}
+
+const VenueRouteChildren: VenueRouteChildren = {
+  VenueLoginRoute: VenueLoginRoute,
+  VenueIndexRoute: VenueIndexRoute,
+}
+
+const VenueRouteWithChildren = VenueRoute._addFileChildren(VenueRouteChildren)
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  LoginRoute: LoginRoute,
+  VenueRoute: VenueRouteWithChildren,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
