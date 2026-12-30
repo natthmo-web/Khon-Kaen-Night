@@ -1,24 +1,27 @@
 @import "tailwindcss";
 
 @theme {
-  --color-bg: #0c0b0a;
-  --color-panel: #161310;
-  --color-panel-2: #221c17;
-  --color-fg: #f4efe6;
-  --color-muted: #a79d90;
-  --color-faint: #8a8074;
-  --color-line: #2c261f;
-  --color-champagne: #e4d2b0;
-  --color-ink: #1a140e;
-  --color-violet: #8d849c;
-  --color-ok: #8fbfa8;
-  --color-warn: #d7b07a;
-  --color-bad: #d98980;
+  --color-bg: #07060d;
+  --color-panel: #12101c;
+  --color-panel-2: #1b1730;
+  --color-fg: #f6f1ff;
+  --color-muted: #b7aec9;
+  --color-faint: #8d84a3;
+  --color-line: #2a2440;
+  --color-champagne: #f0c36a;
+  --color-ink: #140e08;
+  --color-violet: #9b7bff;
+  --color-neon: #ff4ecd;
+  --color-cyan: #5ce1ff;
+  --color-ok: #7dffc3;
+  --color-warn: #f0c36a;
+  --color-bad: #ff8a9a;
   --font-sans: "Noto Sans Thai", "Segoe UI", system-ui, sans-serif;
-  --radius-sm: 0.5rem;
-  --radius-md: 0.75rem;
-  --radius-lg: 1.25rem;
-  --radius-xl: 1.75rem;
+  --font-display: "Playfair Display", "Noto Serif Thai", "Noto Sans Thai", serif;
+  --radius-sm: 0.7rem;
+  --radius-md: 1rem;
+  --radius-lg: 1.35rem;
+  --radius-xl: 1.85rem;
 }
 
 @layer base {
@@ -39,16 +42,21 @@
   body {
     margin: 0;
     background:
-      radial-gradient(1200px 600px at 50% -10%, rgba(228, 210, 176, 0.12), transparent 55%),
-      radial-gradient(800px 400px at 100% 100%, rgba(141, 132, 156, 0.1), transparent 50%),
+      radial-gradient(900px 480px at 12% -8%, rgba(255, 78, 205, 0.22), transparent 55%),
+      radial-gradient(780px 420px at 100% 0%, rgba(92, 225, 255, 0.16), transparent 50%),
+      radial-gradient(700px 380px at 80% 100%, rgba(155, 123, 255, 0.18), transparent 52%),
       var(--color-bg);
     color: var(--color-fg);
     font-family: var(--font-sans);
   }
   ::selection {
-    background: var(--color-champagne);
-    color: var(--color-ink);
+    background: var(--color-neon);
+    color: white;
   }
+}
+
+.font-display {
+  font-family: var(--font-display);
 }
 
 .no-scrollbar {
@@ -58,32 +66,56 @@
   display: none;
 }
 
-/* One frosted layer at a time: header OR cards OR tab bar, not nested blurs. */
+/* Blur only chrome: header, tab bar, sticky CTA, overlays. Cards stay translucent without nested blur. */
 .glass {
-  background: rgba(22, 19, 16, 0.72);
-  border: 1px solid rgba(244, 239, 230, 0.14);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.12), rgba(12, 10, 22, 0.62));
+  border: 1px solid rgba(255, 255, 255, 0.16);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.16),
-    0 10px 30px rgba(0, 0, 0, 0.28);
-  -webkit-backdrop-filter: blur(18px) saturate(1.35);
-  backdrop-filter: blur(18px) saturate(1.35);
+    inset 0 1px 0 rgba(255, 255, 255, 0.22),
+    0 12px 36px rgba(0, 0, 0, 0.38);
+  -webkit-backdrop-filter: blur(22px) saturate(1.55);
+  backdrop-filter: blur(22px) saturate(1.55);
 }
 
 .glass-bar {
-  background: rgba(16, 14, 12, 0.78);
-  border: 1px solid rgba(244, 239, 230, 0.12);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.14), rgba(10, 8, 20, 0.72));
+  border: 1px solid rgba(255, 255, 255, 0.16);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.14),
-    0 12px 32px rgba(0, 0, 0, 0.35);
-  -webkit-backdrop-filter: blur(20px) saturate(1.4);
-  backdrop-filter: blur(20px) saturate(1.4);
+    inset 0 1px 0 rgba(255, 255, 255, 0.24),
+    0 16px 40px rgba(0, 0, 0, 0.45);
+  -webkit-backdrop-filter: blur(24px) saturate(1.6);
+  backdrop-filter: blur(24px) saturate(1.6);
 }
 
 .glass-card {
-  background: rgba(28, 24, 20, 0.78);
-  border: 1px solid rgba(244, 239, 230, 0.12);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.08), rgba(18, 16, 30, 0.78));
+  border: 1px solid rgba(255, 255, 255, 0.12);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
 }
+
+.glow-cta {
+  background: linear-gradient(135deg, #ff4ecd 0%, #9b7bff 52%, #5ce1ff 100%);
+  color: #0b0614;
+  box-shadow:
+    0 0 0 1px rgba(255, 255, 255, 0.28),
+    0 10px 28px rgba(255, 78, 205, 0.38);
+}
+
+.light-wash {
+  background:
+    linear-gradient(180deg, rgba(7, 6, 13, 0.08) 0%, rgba(7, 6, 13, 0.72) 100%),
+    radial-gradient(circle at 20% 10%, rgba(255, 78, 205, 0.28), transparent 42%),
+    radial-gradient(circle at 90% 0%, rgba(92, 225, 255, 0.22), transparent 40%);
+}
+
+.tile-pub { background: linear-gradient(145deg, #ffb347, #ff6b3d); }
+.tile-bar { background: linear-gradient(145deg, #ff4ecd, #9b3dff); }
+.tile-nightclub { background: linear-gradient(145deg, #7a5cff, #2b1b6b); }
+.tile-lounge { background: linear-gradient(145deg, #ff7ab8, #7a3cff); }
+.tile-live_music { background: linear-gradient(145deg, #5ce1ff, #3d7bff); }
+.tile-restaurant { background: linear-gradient(145deg, #f0c36a, #ff8a4c); }
+.tile-entertainment { background: linear-gradient(145deg, #7dffc3, #2bb8a8); }
+.tile-all { background: linear-gradient(145deg, #f6f1ff, #9b7bff); }
 
 @media (prefers-reduced-transparency: reduce) {
   .glass,

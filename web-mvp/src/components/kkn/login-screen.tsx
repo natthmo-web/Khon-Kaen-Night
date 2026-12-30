@@ -45,8 +45,8 @@ export function LoginScreen({ side }: { side: LoginSide }) {
     <div className="bg-bg text-fg lg:grid lg:min-h-dvh lg:grid-cols-[minmax(0,1fr)_440px_minmax(0,1fr)]">
       <aside className="hidden h-dvh flex-col justify-between px-12 py-14 lg:flex">
         <div>
-          <p className="text-xs font-medium tracking-widest text-muted">KHON KAEN</p>
-          <h1 className="mt-4 max-w-md text-4xl font-medium tracking-tight">{t(n.lang, venue ? "loginVenueTitle" : "loginCustomerTitle")}</h1>
+          <p className="text-xs font-medium tracking-[0.28em] text-cyan">KHON KAEN NIGHT</p>
+          <h1 className="font-display mt-4 max-w-md text-5xl leading-tight tracking-tight">{t(n.lang, venue ? "loginVenueTitle" : "loginCustomerTitle")}</h1>
           <p className="mt-4 max-w-sm text-sm leading-relaxed text-muted">{t(n.lang, venue ? "loginVenueBody" : "loginCustomerBody")}</p>
         </div>
         <p className="text-xs text-faint">{t(n.lang, "asideMeta")}</p>
@@ -54,26 +54,26 @@ export function LoginScreen({ side }: { side: LoginSide }) {
       <div className="relative mx-auto flex min-h-dvh w-full max-w-[440px] flex-col overflow-x-hidden lg:border-x lg:border-white/10">
         <header className="glass sticky top-0 z-20 px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3">
           <div className="flex items-center justify-between gap-3">
-            <p className="text-base font-medium">{t(n.lang, "appName")}</p>
-            <div className="flex h-11 overflow-hidden rounded-md border border-line">
-              <button className={`px-3 text-xs font-medium ${n.lang === "th" ? "bg-champagne text-ink" : "text-muted"}`} onClick={() => n.setLang("th")} type="button">
+            <p className="font-display text-xl">{t(n.lang, "appName")}</p>
+            <div className="flex h-11 overflow-hidden rounded-full border border-white/12">
+              <button className={`px-3 text-xs font-medium ${n.lang === "th" ? "bg-white text-ink" : "text-muted"}`} onClick={() => n.setLang("th")} type="button">
                 TH
               </button>
-              <button className={`px-3 text-xs font-medium ${n.lang === "en" ? "bg-champagne text-ink" : "text-muted"}`} onClick={() => n.setLang("en")} type="button">
+              <button className={`px-3 text-xs font-medium ${n.lang === "en" ? "bg-white text-ink" : "text-muted"}`} onClick={() => n.setLang("en")} type="button">
                 EN
               </button>
             </div>
           </div>
-          <div className="mt-3 grid h-11 grid-cols-2 rounded-md bg-panel p-1">
+          <div className="mt-3 grid h-11 grid-cols-2 rounded-full bg-white/6 p-1">
             <Link
               to="/login"
-              className={`flex items-center justify-center rounded-sm text-sm font-medium ${venue ? "text-muted" : "bg-champagne text-ink"}`}
+              className={`flex items-center justify-center rounded-full text-sm font-medium ${venue ? "text-muted" : "glow-cta"}`}
             >
               {t(n.lang, "customerLoginCta")}
             </Link>
             <Link
               to="/venue/login"
-              className={`flex items-center justify-center rounded-sm text-sm font-medium ${venue ? "bg-violet text-fg" : "text-muted"}`}
+              className={`flex items-center justify-center rounded-full text-sm font-medium ${venue ? "glow-cta" : "text-muted"}`}
             >
               {t(n.lang, "venueLoginCta")}
             </Link>
@@ -81,7 +81,7 @@ export function LoginScreen({ side }: { side: LoginSide }) {
         </header>
         <main className="grid gap-4 px-4 py-6">
           <div>
-            <h2 className="text-lg font-medium">{t(n.lang, venue ? "loginVenueTitle" : "loginCustomerTitle")}</h2>
+            <h2 className="font-display text-3xl">{t(n.lang, venue ? "loginVenueTitle" : "loginCustomerTitle")}</h2>
             <p className="mt-2 text-sm leading-relaxed text-muted">{t(n.lang, venue ? "loginVenueBody" : "loginCustomerBody")}</p>
           </div>
           <Field label={t(n.lang, "email")} type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} />

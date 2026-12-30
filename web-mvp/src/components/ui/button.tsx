@@ -3,19 +3,19 @@ import type { ButtonHTMLAttributes, InputHTMLAttributes, TextareaHTMLAttributes 
 import { cn } from "@/lib/cn";
 
 const buttonVariants = cva(
-  "inline-flex items-center justify-center gap-2 rounded-md text-sm font-medium transition-[transform,background-color,opacity] duration-150 active:scale-95 disabled:pointer-events-none disabled:opacity-40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-champagne",
+  "inline-flex items-center justify-center gap-2 rounded-2xl text-sm font-medium transition-[transform,background-color,opacity,box-shadow] duration-150 active:scale-95 disabled:pointer-events-none disabled:opacity-40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neon",
   {
     variants: {
       variant: {
-        primary: "bg-champagne text-ink",
+        primary: "glow-cta",
         quiet: "glass-card text-fg",
         ghost: "bg-transparent text-fg",
         danger: "bg-bad text-ink",
-        line: "border border-line bg-transparent text-fg",
+        line: "border border-white/15 bg-white/5 text-fg",
       },
       size: {
         md: "h-11 px-4",
-        full: "h-11 w-full px-4",
+        full: "h-12 w-full px-4",
       },
     },
     defaultVariants: { variant: "primary", size: "md" },
@@ -37,7 +37,7 @@ export function Field({ label, ...props }: InputHTMLAttributes<HTMLInputElement>
     <label className="block">
       <span className="mb-1 block text-xs font-medium text-muted">{label}</span>
       <input
-        className="h-11 w-full rounded-md border border-line bg-panel px-3 text-base text-fg outline-none placeholder:text-faint focus:border-champagne"
+        className="h-11 w-full rounded-2xl border border-white/12 bg-white/5 px-3 text-base text-fg outline-none placeholder:text-faint focus:border-neon"
         {...props}
       />
     </label>
@@ -49,7 +49,7 @@ export function TextArea({ label, ...props }: TextareaHTMLAttributes<HTMLTextAre
     <label className="block">
       <span className="mb-1 block text-xs font-medium text-muted">{label}</span>
       <textarea
-        className="min-h-20 w-full rounded-md border border-line bg-panel px-3 py-2 text-sm text-fg outline-none placeholder:text-faint focus:border-champagne"
+        className="min-h-20 w-full rounded-2xl border border-white/12 bg-white/5 px-3 py-2 text-sm text-fg outline-none placeholder:text-faint focus:border-neon"
         {...props}
       />
     </label>

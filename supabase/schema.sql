@@ -1002,3 +1002,37 @@ revoke all on function public.after_venue_insert() from public, anon, authentica
 revoke all on function public.is_venue_staff(uuid) from public, anon, authenticated;
 revoke all on function public.apply_venue_trial() from public, anon, authenticated;
 revoke all on function public.block_booking_when_trial_expired() from public, anon, authenticated;
+
+-- ============================================================================
+-- Intended state after supabase/migrations/20261230040000_venue_facts_and_watches.sql
+-- NOT applied to the live project by this commit.
+-- ============================================================================
+
+alter table public.venues add column if not exists min_spend_thb integer
+  check (min_spend_thb is null or min_spend_thb >= 0);
+alter table public.venues add column if not exists dress_code_th text;
+alter table public.venues add column if not exists dress_code_en text;
+alter table public.venues add column if not exists vibe_th text;
+alter table public.venues add column if not exists vibe_en text;
+
+create table if not exists public.venue_watches (
+  user_id uuid not null references public.profiles(id) on delete cascade,
+  venue_id uuid not null references public.venues(id) on delete cascade,
+  created_at timestamptz not null default now(),
+  primary key (user_id, venue_id)
+);
+
+alter table public.venue_watches enable row level security;
+
+drop policy if exists venue_watches_own on public.venue_watches;
+create policy venue_watches_own on public.venue_watches
+  for all
+  to authenticated
+  using (user_id = (select auth.uid()))
+  with check (user_id = (select auth.uid()));
+
+grant select, insert, delete on public.venue_watches to authenticated;
+
+grant update (
+  min_spend_thb, dress_code_th, dress_code_en, vibe_th, vibe_en
+) on public.venues to authenticated;

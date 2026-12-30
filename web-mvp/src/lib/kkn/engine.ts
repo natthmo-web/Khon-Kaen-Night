@@ -1,4 +1,4 @@
-import { bkkYmd, weekdayKey } from "./time";
+import { bkkYmd, normalizeHours, weekdayKey } from "./time";
 import type { Booking, BookingStatus, ChatMsg, DemoDB, Hours, Member, Notice, Review, Venue, VTable } from "./types";
 
 export const HOLD_MINUTES = 60;
@@ -20,14 +20,15 @@ function fail(code: string): Fail {
 }
 
 export function venueIsOpen(hours: Hours | null | undefined, start: Date, end: Date): boolean {
-  if (!hours || Object.keys(hours).length === 0) return true;
+  const normalized = normalizeHours(hours);
+  if (!hours || Object.keys(normalized).length === 0) return true;
   const vS = start.getTime();
   const vE = end.getTime();
   if (!(vE > vS)) return false;
   const startYmd = bkkYmd(start);
   const prev = bkkYmd(new Date(new Date(`${startYmd}T12:00:00+07:00`).getTime() - 86_400_000));
   for (const day of [prev, startYmd]) {
-    const windows = hours[weekdayKey(day)] ?? [];
+    const windows = normalized[weekdayKey(day)] ?? [];
     for (const w of windows) {
       const o = Date.parse(`${day}T${w.open}:00+07:00`);
       let c = Date.parse(`${day}T${w.close}:00+07:00`);
