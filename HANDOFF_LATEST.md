@@ -1,7 +1,7 @@
 # HANDOFF_LATEST — Khon Kaen Night web MVP
 
 อัปเดต: 2026-12-30  
-สถานะ: รีดีไซน์ Liquid Glass มิดไนท์แล้ว มีฟีดคืนนี้ จองติดตามสถานะ ชวนเพื่อน และข้อมูลร้านที่อ่านชั่วโมงแบบฐานจริงได้ โหมดทดลองยังใช้ได้
+สถานะ: รีดีไซน์ Liquid Glass มิดไนท์แล้ว ใช้คู่ฟอนต์ Kanit + Prompt แบบ self-host มีฟีดคืนนี้ จองติดตามสถานะ ชวนเพื่อน และข้อมูลร้านที่อ่านชั่วโมงแบบฐานจริงได้ โหมดทดลองยังใช้ได้
 
 ## 0. อ่านอันนี้ก่อน
 
@@ -48,8 +48,12 @@ npm run build:pages  # SPA คงที่สำหรับ GitHub Pages, base 
 | `--color-cyan` | `#5ce1ff` | ระยะทาง สถานะตอบแล้ว |
 | `--color-violet` | `#9b7bff` | ไล่สีรอง |
 | `--color-ok` / `--color-bad` | `#7dffc3` / `#ff8a9a` | เปิด / ปิด / ผิดพลาด |
-| `--font-sans` | Noto Sans Thai | เนื้อหา |
-| `--font-display` | Playfair Display + Noto Serif Thai | หัวข้อใหญ่ คลาส `.font-display` |
+| `--font-sans` | Prompt 400 / 500 / 600 | เนื้อหา ป้าย ปุ่ม |
+| `--font-display` | Kanit 600 / 700 | หัวข้อใหญ่ คลาส `.font-display` |
+| `--tracking-display` | `-0.03em` | หัวข้อขนาดกลาง |
+| `--tracking-display-lg` | `-0.04em` | หัวข้อ `text-2xl` ขึ้นไป และ `h1` |
+
+ฟอนต์ self-host ใน `web-mvp/src/fonts/` เฉพาะชุดไทย+ละติน โหลดด้วย `font-display: swap` และ preload น้ำหนักที่ใช้ตอนเปิดหน้า เนื้อหาใช้ Prompt 400 ป้ายใช้ 500 จุดเน้นใช้ 600 หัวข้อใหญ่ใช้ Kanit 700 พร้อม tracking แคบ
 
 คลาสแก้ว:
 - `.glass` หัวเว็บ — มี `backdrop-filter`
@@ -66,7 +70,9 @@ safe-area: หัวเว็บใช้ `env(safe-area-inset-top)` แถบ�
 
 | ที่ | หน้าที่ |
 |---|---|
-| `web-mvp/src/styles.css` | โทเคน แก้ว แสง หมวดสี |
+| `web-mvp/src/styles.css` | โทเคน ฟอนต์ แก้ว แสง หมวดสี |
+| `web-mvp/src/fonts.css` | `@font-face` ของ Prompt และ Kanit |
+| `web-mvp/src/fonts/` | ไฟล์ woff2 ไทย+ละติน น้ำหนักที่ใช้จริง |
 | `web-mvp/src/components/kkn/night-app.tsx` | UI ลูกค้าทั้งแอป: คืนนี้ ร้าน จอง แชท แจ้ง โปรไฟล์ สตอรี่ร้าน |
 | `web-mvp/src/components/kkn/login-screen.tsx` | ล็อกอินลูกค้า / ร้าน |
 | `web-mvp/src/components/kkn/venue-dashboard.tsx` | คิวร้าน โต๊ะ โปร สรุปคืนนี้ |
@@ -81,7 +87,7 @@ safe-area: หัวเว็บใช้ `env(safe-area-inset-top)` แถบ�
 | `web-mvp/src/lib/kkn/i18n.ts` | ข้อความ TH/EN |
 | `web-mvp/src/lib/kkn/chat.ts` | สรุปจองไป LINE / Facebook |
 | `web-mvp/public/manifest.webmanifest` | PWA พื้นและธีม `#07060d` |
-| `web-mvp/src/routes/__root.tsx` | ฟอนต์, theme-color, apple-mobile-web-app |
+| `web-mvp/src/routes/__root.tsx` | preload ฟอนต์, theme-color, apple-mobile-web-app |
 | `.github/workflows/deploy-web.yml` | บิลด์ `web-mvp` แล้วขึ้น GitHub Pages |
 
 เส้นทางเดิมยังอยู่ครบ: `/` `/login` `/venue/login` `/venue`

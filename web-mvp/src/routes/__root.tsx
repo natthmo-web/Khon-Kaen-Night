@@ -3,6 +3,14 @@ import { AuthProvider } from "@/lib/auth/provider";
 import { NightProvider } from "@/components/kkn/provider";
 import { PreviewHostBridge } from "@/components/preview-host-bridge";
 import appCss from "../styles.css?url";
+import promptThai400 from "../fonts/prompt-thai-400.woff2?url";
+import promptLatin400 from "../fonts/prompt-latin-400.woff2?url";
+import kanitThai600 from "../fonts/kanit-thai-600.woff2?url";
+import kanitLatin600 from "../fonts/kanit-latin-600.woff2?url";
+import kanitThai700 from "../fonts/kanit-thai-700.woff2?url";
+import kanitLatin700 from "../fonts/kanit-latin-700.woff2?url";
+
+const fontPreloads = [promptThai400, promptLatin400, kanitThai600, kanitLatin600, kanitThai700, kanitLatin700];
 
 export const Route = createRootRoute({
   head: () => ({
@@ -19,12 +27,13 @@ export const Route = createRootRoute({
     ],
     links: [
       { rel: "icon", type: "image/svg+xml", href: `${import.meta.env.BASE_URL}favicon.svg` },
-      { rel: "preconnect", href: "https://fonts.googleapis.com" },
-      { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
-      {
-        rel: "stylesheet",
-        href: "https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;600;700&family=Noto+Serif+Thai:wght@500;600;700&family=Playfair+Display:wght@600;700&display=swap",
-      },
+      ...fontPreloads.map((href) => ({
+        rel: "preload" as const,
+        href,
+        as: "font" as const,
+        type: "font/woff2",
+        crossOrigin: "anonymous" as const,
+      })),
       { rel: "stylesheet", href: appCss },
       { rel: "manifest", href: `${import.meta.env.BASE_URL}manifest.webmanifest` },
       { rel: "apple-touch-icon", href: `${import.meta.env.BASE_URL}icons/icon-180.png` },
