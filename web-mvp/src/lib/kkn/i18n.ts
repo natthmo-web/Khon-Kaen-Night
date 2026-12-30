@@ -450,7 +450,7 @@ const en: { [K in keyof typeof th]: string } = {
   needVenueLogin: "Use venue sign-in to open the dashboard",
   manageHint: "Confirm requests, set table availability, and edit promotions here.",
   navTonight: "Tonight",
-  tonightTitle: "Tonight in Khon Kaen",
+  tonightTitle: "คืนนี้ที่ขอนแก่น",
   tonightBody: "See who is open, which tables are free, and tonight's promos before you leave.",
   openNow: "Open now",
   nearMe: "Near me",
