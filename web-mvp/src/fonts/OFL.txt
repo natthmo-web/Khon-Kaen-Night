@@ -1,0 +1,5 @@
+Copyright 2020 The Kanit Project Authors (https://github.com/cadsondemak/kanit)
+Copyright 2015 The Prompt Project Authors (https://github.com/cadsondemak/prompt)
+
+This Font Software is licensed under the SIL Open Font License, Version 1.1.
+This license is available with a FAQ at: https://scripts.sil.org/OFL

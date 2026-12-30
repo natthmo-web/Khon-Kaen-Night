@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "./fonts.css";
 
 @theme {
   --color-bg: #07060d;
@@ -16,8 +17,14 @@
   --color-ok: #7dffc3;
   --color-warn: #f0c36a;
   --color-bad: #ff8a9a;
-  --font-sans: "Noto Sans Thai", "Segoe UI", system-ui, sans-serif;
-  --font-display: "Playfair Display", "Noto Serif Thai", "Noto Sans Thai", serif;
+  --font-sans: "Prompt", "Segoe UI", system-ui, sans-serif;
+  --font-display: "Kanit", "Prompt", "Segoe UI", sans-serif;
+  --font-weight-normal: 400;
+  --font-weight-medium: 500;
+  --font-weight-semibold: 600;
+  --font-weight-bold: 700;
+  --tracking-display: -0.03em;
+  --tracking-display-lg: -0.04em;
   --radius-sm: 0.7rem;
   --radius-md: 1rem;
   --radius-lg: 1.35rem;
@@ -48,6 +55,10 @@
       var(--color-bg);
     color: var(--color-fg);
     font-family: var(--font-sans);
+    font-weight: 400;
+    letter-spacing: 0.01em;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
   }
   ::selection {
     background: var(--color-neon);
@@ -57,6 +68,17 @@
 
 .font-display {
   font-family: var(--font-display);
+  font-weight: 600;
+  letter-spacing: var(--tracking-display);
+  line-height: 1.15;
+}
+
+h1.font-display,
+.font-display.text-5xl,
+.font-display.text-3xl,
+.font-display.text-2xl {
+  font-weight: 700;
+  letter-spacing: var(--tracking-display-lg);
 }
 
 .no-scrollbar {
