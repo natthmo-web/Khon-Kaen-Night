@@ -1,8 +1,7 @@
 import type { Lang } from "./types";
 
 const th = {
-  appName: "ขอนแก่นไนท์",
-  appEn: "Khon Kaen Night",
+  appName: "Khon Kaen Night",
   demo: "โหมดทดลอง",
   live: "ฐานจริง",
   customer: "ลูกค้า",
@@ -201,7 +200,7 @@ const th = {
   needVenueLogin: "เข้าสู่ระบบฝั่งร้านค้าเพื่อเปิดแดชบอร์ด",
   manageHint: "รับคิว เปิดปิดโต๊ะ และแก้โปรโมชันได้จากหน้านี้",
   navTonight: "คืนนี้",
-  tonightTitle: "คืนนี้ที่ขอนแก่น",
+  tonightTitle: "ขอนแก่นคืนนี้ ไปไหนดี",
   tonightBody: "ดูร้านที่เปิด โต๊ะว่าง และโปรก่อนออกจากบ้าน",
   openNow: "เปิดอยู่ตอนนี้",
   nearMe: "ใกล้ฉัน",
@@ -251,7 +250,6 @@ const th = {
 
 const en: { [K in keyof typeof th]: string } = {
   appName: "Khon Kaen Night",
-  appEn: "ขอนแก่นไนท์",
   demo: "Demo",
   live: "Live",
   customer: "Guest",
@@ -450,7 +448,7 @@ const en: { [K in keyof typeof th]: string } = {
   needVenueLogin: "Use venue sign-in to open the dashboard",
   manageHint: "Confirm requests, set table availability, and edit promotions here.",
   navTonight: "Tonight",
-  tonightTitle: "คืนนี้ที่ขอนแก่น",
+  tonightTitle: "ขอนแก่นคืนนี้ ไปไหนดี",
   tonightBody: "See who is open, which tables are free, and tonight's promos before you leave.",
   openNow: "Open now",
   nearMe: "Near me",

@@ -15,7 +15,7 @@ export function bookingChatSummary(input: {
   const name = venueName(input.venue, "th");
   const when = input.startsAt ? formatWhen(typeof input.startsAt === "string" ? input.startsAt : input.startsAt.toISOString(), "th") : "";
   const lines = [
-    "ขอจองโต๊ะผ่านขอนแก่นไนท์",
+    "ขอจองโต๊ะผ่าน Khon Kaen Night",
     `ร้าน: ${name}`,
     when ? `เวลา: ${when}` : "",
     input.tableName ? `โต๊ะ: ${input.tableName}` : "",
