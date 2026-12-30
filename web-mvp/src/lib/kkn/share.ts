@@ -31,7 +31,7 @@ export function inviteText(input: {
   reference?: string | null;
 }): string {
   return [
-    "ไปด้วยกันไหม คืนนี้จองผ่านขอนแก่นไนท์",
+    "ไปด้วยกันไหม คืนนี้จองผ่าน Khon Kaen Night",
     `ร้าน: ${input.venueName}`,
     input.when ? `เวลา: ${input.when}` : "",
     input.tableName ? `โต๊ะ: ${input.tableName}` : "",
