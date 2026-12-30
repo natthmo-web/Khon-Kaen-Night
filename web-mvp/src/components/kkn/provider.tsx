@@ -15,7 +15,9 @@ import {
   fetchAvailableTableIds,
   fetchLive,
   fetchPublicCatalog,
+  fetchWatchesLive,
   getSb,
+  setWatchLive,
   saveEventLive,
   setTableActiveLive,
   signInLive,
@@ -76,6 +78,9 @@ type NightContextValue = {
   ratingOf: (venueId: string) => number | null;
   isFav: (venueId: string) => boolean;
   toggleFav: (venueId: string) => Promise<void>;
+  isWatching: (venueId: string) => boolean;
+  toggleWatch: (venueId: string) => Promise<void>;
+  watchedIds: string[];
   freeIds: (venueId: string, start: Date, end: Date, guests: number) => Set<string>;
   loadAvailability: (venueId: string, start: Date, end: Date, guests: number) => Promise<void>;
   myBookings: () => import("@/lib/kkn/types").Booking[];
@@ -131,6 +136,25 @@ const Ctx = createContext<NightContextValue | null>(null);
 const EMPTY: DemoDB = { bookings: [], notices: [], messages: [], favorites: [], reviews: [] };
 const CATALOG_CACHE_KEY = "kkn-catalog-v1";
 const CATALOG_TTL_MS = 5 * 60 * 1000;
+const WATCH_KEY = "kkn-watch-v1";
+
+function readWatches(): string[] {
+  try {
+    const raw = localStorage.getItem(WATCH_KEY);
+    const parsed = raw ? (JSON.parse(raw) as string[]) : [];
+    return Array.isArray(parsed) ? parsed.filter((id) => typeof id === "string") : [];
+  } catch {
+    return [];
+  }
+}
+
+function writeWatches(ids: string[]) {
+  try {
+    localStorage.setItem(WATCH_KEY, JSON.stringify(ids));
+  } catch {
+    /* quota or private mode */
+  }
+}
 
 function readCatalogCache(): PublicCatalog | null {
   try {
@@ -194,6 +218,7 @@ export function NightProvider({ children }: { children: ReactNode }) {
   const [staffContact, setStaffContact] = useState<Contact>({ full_name: "ศิริพร แสงเมือง", phone: "0890001122" });
   const [stack, setStack] = useState<View[]>([{ name: "discover" }]);
   const [banner, setBanner] = useState<string | null>(null);
+  const [watches, setWatches] = useState<string[]>([]);
 
   const reload = useCallback(async () => {
     const loaded = await fetchLive();
@@ -236,6 +261,7 @@ export function NightProvider({ children }: { children: ReactNode }) {
       setDemo(makeSeed(new Date()));
     }
     setNow(new Date());
+    setWatches(readWatches());
     setReady(true);
     void (async () => {
       try {
@@ -272,6 +298,11 @@ export function NightProvider({ children }: { children: ReactNode }) {
           reviews: loaded.snap.reviews,
         });
         setMode("live");
+        const remote = await fetchWatchesLive(loaded.snap.userId);
+        if (!cancel && remote) {
+          setWatches(remote);
+          writeWatches(remote);
+        }
       } catch {
         /* demo remains usable */
       }
@@ -421,6 +452,20 @@ export function NightProvider({ children }: { children: ReactNode }) {
       return rows.reduce((s, r) => s + r.rating, 0) / rows.length;
     },
     isFav: (venueId) => favorites.some((f) => f.user_id === customerActor && f.venue_id === venueId),
+    isWatching: (venueId) => watches.includes(venueId),
+    watchedIds: watches,
+    toggleWatch: async (venueId) => {
+      const on = watches.includes(venueId);
+      const next = on ? watches.filter((id) => id !== venueId) : [...watches, venueId];
+      setWatches(next);
+      writeWatches(next);
+      if (mode === "live" && live) {
+        const ok = await setWatchLive(live.userId, venueId, !on);
+        if (!ok) {
+          /* table may not exist until the owner applies the migration; local watch still works */
+        }
+      }
+    },
     toggleFav: async (venueId) => {
       const on = favorites.some((f) => f.user_id === customerActor && f.venue_id === venueId);
       if (mode === "live") {
@@ -458,7 +503,15 @@ export function NightProvider({ children }: { children: ReactNode }) {
       const key = `${venueId}|${start.toISOString()}|${end.toISOString()}|${guests}`;
       setLiveFree((prev) => ({ ...prev, [key]: [...ids] }));
     },
-    myBookings: () => bookings.filter((b) => b.customer_id === customerActor).sort((a, b) => Date.parse(b.starts_at) - Date.parse(a.starts_at)),
+    myBookings: () =>
+      bookings
+        .filter((b) => b.customer_id === customerActor)
+        .sort((a, b) => {
+          const rank = (status: string) => (status === "pending" ? 0 : status === "confirmed" ? 1 : 2);
+          const byStatus = rank(a.status) - rank(b.status);
+          if (byStatus !== 0) return byStatus;
+          return Date.parse(b.starts_at) - Date.parse(a.starts_at);
+        }),
     queue: () =>
       bookings
         .filter((b) => members.some((m) => m.venue_id === b.venue_id && m.user_id === staffActor))

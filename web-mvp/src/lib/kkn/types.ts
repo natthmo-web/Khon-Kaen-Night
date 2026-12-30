@@ -49,6 +49,11 @@ export type Venue = {
   sponsored_rank: number | null;
   plan: "trial" | "active" | "expired";
   trial_ends_at: string | null;
+  min_spend_thb?: number | null;
+  dress_code_th?: string | null;
+  dress_code_en?: string | null;
+  vibe_th?: string | null;
+  vibe_en?: string | null;
 };
 
 export type VTable = {

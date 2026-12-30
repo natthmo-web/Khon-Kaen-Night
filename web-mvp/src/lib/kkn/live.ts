@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { assetUrl } from "./assets";
-import type { Booking, ChatMsg, Hours, Member, NightEvent, Notice, Review, Venue, VTable } from "./types";
+import { normalizeHours } from "./time";
+import type { Booking, ChatMsg, Member, NightEvent, Notice, Review, Venue, VTable } from "./types";
 
 export const SUPABASE_URL = "https://xhmlirjwkndvtvjgkwbe.supabase.co";
 export const SUPABASE_KEY = "sb_publishable_kxYweoPIdapnPFs4z3sTog_KB-k5ZeG";
@@ -71,7 +72,7 @@ type VenueRow = {
   phone: string | null;
   cover_image_url: string | null;
   status: string;
-  opening_hours: Hours | null;
+  opening_hours: unknown;
   price_level: number | null;
   facilities: string[] | null;
   line_id: string | null;
@@ -81,6 +82,11 @@ type VenueRow = {
   sponsored_rank?: number | null;
   plan: Venue["plan"] | null;
   trial_ends_at: string | null;
+  min_spend_thb?: number | null;
+  dress_code_th?: string | null;
+  dress_code_en?: string | null;
+  vibe_th?: string | null;
+  vibe_en?: string | null;
 };
 
 function mapVenue(row: VenueRow): Venue | null {
@@ -103,7 +109,7 @@ function mapVenue(row: VenueRow): Venue | null {
     phone: row.phone ?? "",
     cover: coverFor(row.id, row.cover_image_url),
     status: "approved",
-    opening_hours: row.opening_hours ?? {},
+    opening_hours: normalizeHours(row.opening_hours),
     price_level: price,
     facilities: row.facilities ?? [],
     line_id: lineId,
@@ -113,6 +119,11 @@ function mapVenue(row: VenueRow): Venue | null {
     sponsored_rank: row.sponsored_rank ?? null,
     plan: row.plan ?? "active",
     trial_ends_at: row.trial_ends_at,
+    min_spend_thb: row.min_spend_thb ?? null,
+    dress_code_th: row.dress_code_th ?? null,
+    dress_code_en: row.dress_code_en ?? null,
+    vibe_th: row.vibe_th ?? null,
+    vibe_en: row.vibe_en ?? null,
   };
 }
 
@@ -347,4 +358,28 @@ export async function signUpLive(email: string, password: string, fullName: stri
 export async function signOutLive() {
   const sb = await getSb();
   await sb.auth.signOut();
+}
+
+export async function fetchWatchesLive(userId: string): Promise<string[] | null> {
+  try {
+    const sb = await getSb();
+    const { data, error } = await sb.from("venue_watches").select("venue_id").eq("user_id", userId);
+    if (error) return null;
+    return (data ?? []).map((row: { venue_id: string }) => row.venue_id);
+  } catch {
+    return null;
+  }
+}
+
+export async function setWatchLive(userId: string, venueId: string, on: boolean): Promise<boolean> {
+  try {
+    const sb = await getSb();
+    const query = on
+      ? sb.from("venue_watches").insert({ user_id: userId, venue_id: venueId })
+      : sb.from("venue_watches").delete().eq("user_id", userId).eq("venue_id", venueId);
+    const { error } = await query;
+    return !error;
+  } catch {
+    return false;
+  }
 }

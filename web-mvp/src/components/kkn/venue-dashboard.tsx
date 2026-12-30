@@ -92,8 +92,8 @@ export function VenueDashboard() {
     <div className="bg-bg text-fg lg:grid lg:min-h-dvh lg:grid-cols-[minmax(0,1fr)_440px_minmax(0,1fr)]">
       <aside className="hidden h-dvh flex-col justify-between px-12 py-14 lg:flex">
         <div>
-          <p className="text-xs font-medium tracking-widest text-muted">KHON KAEN</p>
-          <h1 className="mt-4 max-w-md text-4xl font-medium tracking-tight">{t(n.lang, "venueDashboard")}</h1>
+          <p className="text-xs font-medium tracking-[0.28em] text-cyan">KHON KAEN NIGHT</p>
+          <h1 className="font-display mt-4 max-w-md text-5xl leading-tight tracking-tight">{t(n.lang, "venueDashboard")}</h1>
           <p className="mt-4 max-w-sm text-sm leading-relaxed text-muted">{t(n.lang, "manageHint")}</p>
         </div>
         <p className="text-xs text-faint">{t(n.lang, "asideMeta")}</p>
@@ -102,7 +102,7 @@ export function VenueDashboard() {
         <header className="glass sticky top-0 z-20 shrink-0 px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3">
           <div className="flex items-center justify-between gap-3">
             <div>
-              <p className="text-base font-medium">{t(n.lang, "venueDashboard")}</p>
+              <p className="font-display text-xl">{t(n.lang, "venueDashboard")}</p>
               <p className="text-xs text-faint">{venue ? n.nameOf(venue) : t(n.lang, "pickVenue")}</p>
             </div>
             <Link to="/" className="text-xs text-champagne">
@@ -120,7 +120,7 @@ export function VenueDashboard() {
             <label className="mb-4 block">
               <span className="mb-1 block text-xs font-medium text-muted">{t(n.lang, "pickVenue")}</span>
               <select
-                className="h-11 w-full rounded-md border border-line bg-panel px-3 text-sm"
+                className="h-11 w-full rounded-2xl border border-white/12 bg-white/5 px-3 text-sm"
                 value={n.selectedVenueId ?? ""}
                 onChange={(e) => n.setSelectedVenueId(e.target.value)}
               >
@@ -132,6 +132,15 @@ export function VenueDashboard() {
               </select>
             </label>
           ) : null}
+
+          <section className="glass-card mb-6 rounded-[1.4rem] p-4">
+            <h2 className="text-sm font-medium">{t(n.lang, "staffTonight")}</h2>
+            <p className="mt-2 text-sm text-muted">
+              {t(n.lang, "pendingCount", { n: queue.filter((b) => b.status === "pending").length })}
+              {" · "}
+              {t(n.lang, "confirmedCount", { n: queue.filter((b) => b.status === "confirmed").length })}
+            </p>
+          </section>
 
           <section>
             <h2 className="text-sm font-medium">{t(n.lang, "queue")}</h2>
@@ -157,7 +166,7 @@ export function VenueDashboard() {
             {n.canManage ? null : <p className="mt-2 text-xs text-muted">{t(n.lang, "staffOnlyTables")}</p>}
             <ul className="mt-3 grid gap-2">
               {tables.map((tb) => (
-                <li key={tb.id} className="flex items-center justify-between rounded-lg bg-panel px-3 py-2">
+                <li key={tb.id} className="glass-card flex items-center justify-between rounded-2xl px-3 py-2">
                   <div>
                     <p className="text-sm font-medium">{tb.name}</p>
                     <p className="text-xs text-faint">
@@ -181,7 +190,7 @@ export function VenueDashboard() {
             <ul className="mt-3 grid gap-2">
               {n.venueEvents.length === 0 ? <li className="text-sm text-muted">{t(n.lang, "emptyPromos")}</li> : null}
               {n.venueEvents.map((ev) => (
-                <li key={ev.id} className="rounded-lg bg-panel p-3">
+                <li key={ev.id} className="glass-card rounded-2xl p-3">
                   <p className="text-sm font-medium">{n.lang === "th" ? ev.title_th || ev.title_en : ev.title_en || ev.title_th}</p>
                   <p className="mt-1 text-xs text-faint tabular-nums">{formatWhen(ev.start_at, n.lang)}</p>
                   <p className="mt-1 text-xs text-muted">{ev.status === "published" || !ev.status ? t(n.lang, "promoPublish") : t(n.lang, "promoDraft")}</p>
@@ -258,7 +267,7 @@ function QueueCard({
   const n = useNight();
   const table = n.tableById(booking.table_id);
   return (
-    <li className="glass-card rounded-lg p-4">
+    <li className="glass-card rounded-[1.4rem] p-4">
       <p className="text-sm font-medium">{booking.customer_name}</p>
       <p className="mt-1 text-xs text-faint tabular-nums">
         {booking.booking_reference} · {formatWhen(booking.starts_at, n.lang)}
