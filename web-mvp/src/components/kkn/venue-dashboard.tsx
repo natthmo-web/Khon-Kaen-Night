@@ -105,7 +105,7 @@ export function VenueDashboard() {
               <p className="font-display text-xl">{t(n.lang, "venueDashboard")}</p>
               <p className="text-xs text-faint">{venue ? n.nameOf(venue) : t(n.lang, "pickVenue")}</p>
             </div>
-            <Link to="/" className="text-xs text-champagne">
+            <Link to="/" className="glass-btn flex h-11 items-center rounded-full px-3 text-xs text-white">
               {t(n.lang, "backToFeed")}
             </Link>
           </div>
