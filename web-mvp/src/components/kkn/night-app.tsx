@@ -32,6 +32,7 @@ import { inviteText, lineShareUrl, shareNight } from "@/lib/kkn/share";
 import { crowdKey, dressOf, factsOf, formatKm, haversineKm, vibeOf } from "@/lib/kkn/venue-facts";
 import type { Booking, BookingStatus, Venue } from "@/lib/kkn/types";
 import { cn } from "@/lib/cn";
+import { isNativeApp } from "@/lib/kkn/native";
 
 const CATS = ["all", "pub", "bar", "nightclub", "lounge", "live_music", "restaurant", "entertainment"] as const;
 
@@ -247,7 +248,7 @@ function InstallPrompt() {
       /* ignore */
     }
     const standalone = window.matchMedia("(display-mode: standalone)").matches || ("standalone" in navigator && Boolean((navigator as Navigator & { standalone?: boolean }).standalone));
-    if (standalone) return;
+    if (standalone || isNativeApp()) return;
     const isiOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
     setIos(isiOS);
     setHidden(false);

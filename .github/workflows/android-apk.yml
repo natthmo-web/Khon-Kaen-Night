@@ -1,0 +1,87 @@
+name: Android debug APK
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "web-mvp/**"
+      - ".github/workflows/android-apk.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-apk
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web-mvp
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web-mvp/package-lock.json
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK 37
+        run: sdkmanager "platforms;android-36" "platforms;android-37.0" "platforms;android-37.1" "build-tools;36.0.0" "build-tools;37.0.0"
+
+      - run: npm ci
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Build native web assets
+        run: npm run build:native
+
+      - name: Sync Capacitor Android
+        run: npx cap sync android
+
+      - name: Assemble debug APK
+        working-directory: web-mvp/android
+        run: chmod +x gradlew && ./gradlew assembleDebug --no-daemon
+
+      - name: Collect APK
+        run: |
+          mkdir -p dist-apk
+          cp android/app/build/outputs/apk/debug/app-debug.apk dist-apk/khon-kaen-night-debug.apk
+          ls -lh dist-apk/khon-kaen-night-debug.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: khon-kaen-night-debug-apk
+          path: web-mvp/dist-apk/khon-kaen-night-debug.apk
+          if-no-files-found: error
+
+      - name: Publish GitHub Release android-latest
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        working-directory: web-mvp
+        run: |
+          APK="dist-apk/khon-kaen-night-debug.apk"
+          NOTES="Debug APK สำหรับทดลองบนมือถือ Android
+
+          ดาวน์โหลดไฟล์ khon-kaen-night-debug.apk แล้วเปิดบนเครื่อง
+          อนุญาตติดตั้งจากแหล่งที่ไม่รู้จักถ้าเครื่องถาม
+
+          นี่เป็นบิลด์ทดลองแบบ debug ไม่ได้เซ็นสำหรับ Play Store"
+          if gh release view android-latest >/dev/null 2>&1; then
+            gh release upload android-latest "$APK" --clobber
+            gh release edit android-latest --prerelease --title "Android debug APK (latest)" --notes "$NOTES"
+          else
+            gh release create android-latest "$APK" --prerelease --title "Android debug APK (latest)" --notes "$NOTES"
+          fi

@@ -143,6 +143,8 @@ function authPopupPlugin(): Plugin {
 }
 
 const pagesBuild = process.env.GITHUB_PAGES === "true";
+const nativeBuild = process.env.NATIVE_APP === "true";
+const staticSpaBuild = pagesBuild || nativeBuild;
 const pagesBase = process.env.PAGES_BASE || "/Khon-Kaen-Night/";
 
 // `0.0.0.0:8080` is the live-preview contract — don't change host/port.
@@ -171,7 +173,7 @@ export default defineConfig(({ command, isPreview }) => ({
     grokPwaPlugin(),
     tailwindcss(),
     tanstackStart(
-      pagesBuild
+      staticSpaBuild
         ? {
             spa: {
               enabled: true,
@@ -180,7 +182,7 @@ export default defineConfig(({ command, isPreview }) => ({
           }
         : {},
     ),
-    ...((command === "build" || isPreview) && !pagesBuild
+    ...((command === "build" || isPreview) && !staticSpaBuild
       ? [
           nitro({
             preset: "vercel",

@@ -1,0 +1,68 @@
+name: iOS simulator build
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "web-mvp/**"
+      - ".github/workflows/ios-simulator.yml"
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "web-mvp/**"
+      - ".github/workflows/ios-simulator.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-simulator
+  cancel-in-progress: true
+
+jobs:
+  simulator:
+    runs-on: macos-latest
+    defaults:
+      run:
+        working-directory: web-mvp
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web-mvp/package-lock.json
+
+      - name: Select newest Xcode
+        run: |
+          ls /Applications | grep -E '^Xcode' || true
+          if [ -d /Applications/Xcode_27.1.app ]; then
+            sudo xcode-select -s /Applications/Xcode_27.1.app
+          elif [ -d /Applications/Xcode_27.app ]; then
+            sudo xcode-select -s /Applications/Xcode_27.app
+          fi
+          xcodebuild -version
+
+      - run: npm ci
+
+      - name: Build native web assets
+        run: npm run build:native
+
+      - name: Sync Capacitor iOS
+        run: npx cap sync ios
+
+      - name: Build unsigned iOS Simulator app
+        working-directory: web-mvp/ios/App
+        run: |
+          xcodebuild \
+            -project App.xcodeproj \
+            -scheme App \
+            -configuration Debug \
+            -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath DerivedData \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build

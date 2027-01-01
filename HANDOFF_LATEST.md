@@ -1,7 +1,7 @@
 # HANDOFF_LATEST — Khon Kaen Night web MVP
 
-อัปเดต: 2026-12-30  
-สถานะ: รีดีไซน์ Liquid Glass มิดไนท์แล้ว ใช้คู่ฟอนต์ Kanit + Prompt แบบ self-host มีฟีดคืนนี้ จองติดตามสถานะ ชวนเพื่อน และข้อมูลร้านที่อ่านชั่วโมงแบบฐานจริงได้ โหมดทดลองยังใช้ได้
+อัปเดต: 2027-01-01  
+สถานะ: เว็บ PWA เดิมยังขึ้น GitHub Pages ได้ มีแอปทดลอง Capacitor สำหรับ Android/iOS แล้ว โหมดทดลองยังใช้ได้
 
 ## 0. อ่านอันนี้ก่อน
 
@@ -25,6 +25,7 @@ npm run dev          # http://127.0.0.1:8080
 npm run typecheck
 npm run build        # Vercel/Nitro ตามของเดิม
 npm run build:pages  # SPA คงที่สำหรับ GitHub Pages, base /Khon-Kaen-Night/
+npm run build:native # SPA คงที่สำหรับแอปมือถือ, base /
 ```
 
 คีย์ในไคลเอนต์มีแค่ publishable key ที่ `web-mvp/src/lib/kkn/live.ts`  
@@ -171,7 +172,112 @@ where id = (select id from auth.users where email = 'staff@example.com');
 
 แคช: รายการร้าน `localStorage` 5 นาที, โต๊ะว่าง 30 วินาที, ติดตามโปร `kkn-watch-v1`, ซ่อนคำใบ้ติดตั้ง `kkn-install-hide`
 
-## 7. ขึ้น GitHub Pages
+## 7. ทดลองบนมือถือ
+
+แอปเนทีฟห่อเว็บชุดเดียวกันด้วย Capacitor รหัสแอป `com.khonkaennight.app` ชื่อ `Khon Kaen Night`  
+เว็บ GitHub Pages ยังใช้ทางเดิม ไม่ได้เปลี่ยน base path
+
+### ดาวน์โหลด Android
+
+หลัง workflow `Android debug APK` บน `main` สำเร็จ จะมีไฟล์ทดลองที่:
+
+- หน้า Release: https://github.com/natthmo-web/Khon-Kaen-Night/releases/tag/android-latest
+- ไฟล์ตรง: https://github.com/natthmo-web/Khon-Kaen-Night/releases/download/android-latest/khon-kaen-night-debug.apk
+
+ติดตั้งบนเครื่อง Android:
+
+1. เปิดลิงก์ด้านบนใน Chrome ของมือถือ แล้วดาวน์โหลด `khon-kaen-night-debug.apk`
+2. ถ้าเครื่องถาม ให้อนุญาตติดตั้งจากแหล่งที่ไม่รู้จัก / อนุญาตให้ Chrome ติดตั้งแอปที่ไม่รู้จัก
+3. เปิดไฟล์ที่ดาวน์โหลด แล้วกดติดตั้ง
+4. นี่เป็นบิลด์ debug สำหรับทดลอง ยังไม่ได้ขึ้น Play Store
+
+ลิงก์ LINE, Facebook และแผนที่จะเปิดในเบราว์เซอร์หรือแอปของเครื่อง
+
+### iPhone ตอนนี้ ยังไม่ต้องมีบัญชีนักพัฒนา
+
+ทางที่เร็วที่สุดคือ PWA:
+
+1. เปิด https://natthmo-web.github.io/Khon-Kaen-Night/ ใน Safari
+2. กดปุ่มแชร์ แล้วเลือก **เพิ่มไปยังหน้าจอโฮม**
+3. เปิดจากไอคอนบนหน้าโฮม จะได้โหมดเต็มจอคล้ายแอป
+
+### iPhone ผ่าน Xcode ด้วย Apple ID ฟรี
+
+ต้องมี Mac และ Xcode 27 ขึ้นไป ใช้ Personal Team ได้ แอปจะหมดอายุประมาณ 7 วัน แล้วต้องติดตั้งใหม่
+
+1. บน Mac ติดตั้ง Node 24 และ Xcode จาก App Store แล้วเปิด Xcode ครั้งแรกให้ติดตั้งส่วนประกอบ
+2. เสียบ iPhone ปลดล็อก แล้วกดเชื่อถือคอมพิวเตอร์นี้
+3. ในเทอร์มินัล:
+
+```bash
+cd web-mvp
+npm install
+npm run cap:ios
+npx cap open ios
+```
+
+4. ใน Xcode เลือกโปรเจกต์ **App** → แท็บ **Signing & Capabilities**
+5. ติ๊ก **Automatically manage signing**
+6. ที่ **Team** เลือก Apple ID ของตัวเอง ถ้ายังไม่มี ให้ Add Account แล้วใช้ Personal Team
+7. ถ้าขึ้นว่า Bundle ID ซ้ำ ให้เปลี่ยนเป็นรหัสที่ไม่ซ้ำชั่วคราว เช่น `com.khonkaennight.app.yourname` แล้วซิงก์ใหม่ถ้าจำเป็น
+8. เลือกเครื่อง iPhone จริงที่แถบด้านบน แล้วกด Run
+9. บน iPhone ไปที่ **การตั้งค่า → ทั่วไป → VPN และการจัดการอุปกรณ์** แล้วเชื่อถือผู้พัฒนาที่เป็น Apple ID นั้น
+10. เปิดแอป **Khon Kaen Night** จากหน้าโฮม
+
+ถ้าบิลด์ไม่ผ่านเพราะยังไม่ได้ซิงก์ ให้รัน `npm run cap:ios` ก่อนเปิด Xcode ทุกครั้งหลังดึงโค้ดใหม่
+
+### iPhone ผ่าน TestFlight
+
+ต้องมีบัญชี **Apple Developer Program** ค่าประมาณ US$99 ต่อปี และเครื่อง Mac
+
+1. สมัครที่ https://developer.apple.com/programs/
+2. ใน Xcode ใช้ Team ของบัญชีที่จ่ายแล้ว ตั้ง Bundle ID `com.khonkaennight.app` ให้ตรงกับ App ID ในพอร์ทัล
+3. สร้างแอปใน App Store Connect ชื่อ Khon Kaen Night
+4. ใน Xcode เลือก **Product → Archive** แล้ว **Distribute App → App Store Connect → Upload**
+5. รอประมวลผลใน App Store Connect แล้วเปิด TestFlight เชิญอีเมลผู้ทดลอง
+6. ผู้ทดลองติดตั้งแอป TestFlight จาก App Store แล้วรับคำเชิญ
+
+บัญชีฟรีใช้ TestFlight ไม่ได้
+
+### บิลด์ใหม่เอง
+
+```bash
+cd web-mvp
+npm install
+npm run build:native          # ได้โฟลเดอร์ native-dist base /
+npx cap sync                  # คัดลอกเว็บเข้า android/ และ ios/
+npx cap sync android
+npx cap open android          # เปิด Android Studio แล้ว Run หรือ Build APK
+npx cap sync ios
+npx cap open ios              # เปิด Xcode
+```
+
+สร้างไอคอนและสแปลชใหม่จากโลโก้ PWA:
+
+```bash
+cd web-mvp
+npx @capacitor/assets generate --iconBackgroundColor '#07060d' --iconBackgroundColorDark '#07060d' --splashBackgroundColor '#000000' --splashBackgroundColorDark '#000000' --logoSplashScale 0.28 --android --ios
+```
+
+อย่าใส่ธงที่ให้สร้างไอคอน PWA ทับชุดเว็บเดิม
+
+### ที่อยู่ค่าตั้ง
+
+| ที่ | หน้าที่ |
+|---|---|
+| `web-mvp/capacitor.config.ts` | appId, ชื่อแอป, พื้นดำ, สแปลช, แถบสถานะ |
+| `web-mvp/src/lib/kkn/native.ts` | เปิดลิงก์นอกแอป, ซ่อนสแปลช, แถบสถานะตอนรัน |
+| `web-mvp/scripts/prepare-native.mjs` | รวมไฟล์เว็บเข้า `native-dist/` |
+| `web-mvp/assets/logo.png` | ต้นฉบับไอคอน/สแปลช จาก `public/icons/icon-512.png` |
+| `web-mvp/android/` | โปรเจกต์ Android |
+| `web-mvp/ios/` | โปรเจกต์ iOS แบบ Swift Package Manager |
+| `.github/workflows/android-apk.yml` | บิลด์ APK debug แล้วอัปเดต Release `android-latest` |
+| `.github/workflows/ios-simulator.yml` | บิลด์ซิมูเลเตอร์แบบไม่เซ็น เพื่อเช็กว่าคอมไพล์ได้ |
+| `.github/workflows/deploy-web.yml` | ขึ้น GitHub Pages ตามเดิม |
+
+บิลด์เนทีฟใช้ Node 24 ส่วน Pages ยังใช้ Node 22 ตาม workflow เดิม
+
+## 8. ขึ้น GitHub Pages
 
 URL: https://natthmo-web.github.io/Khon-Kaen-Night/
 
@@ -181,7 +287,7 @@ URL: https://natthmo-web.github.io/Khon-Kaen-Night/
 
 Deep link ใช้ `404.html` สำเนาของ `index.html` และมี `.nojekyll`
 
-## 8. สิ่งที่ยังไม่ได้ทำในรอบนี้
+## 9. สิ่งที่ยังไม่ได้ทำในรอบนี้
 
 - ยังไม่ได้รัน migration ทั้งสองไฟล์บนฐานจริง
 - ยังไม่ได้ล็อกอินบัญชีจริงเพื่อยิง RPC จองบนฐานสด
@@ -190,7 +296,7 @@ Deep link ใช้ `404.html` สำเนาของ `index.html` และ�
 - ร้านจริงยังไม่มีรูปปกของตัวเอง แอปใช้รูปสำรอง 4 ใบวนตามรหัสร้าน
 - ไอคอน PNG ของ PWA ยังเป็นชุดเดิม เปลี่ยนแค่ favicon และสีธีม
 
-## 9. ทำต่อตามลำดับ
+## 10. ทำต่อตามลำดับ
 
 1. รีวิวแล้วรัน `20261228071500_public_read_and_security_fixes.sql` ถ้ายังไม่รัน แล้วเช็กว่าผู้เยี่ยมชมเห็นร้านจริง
 2. รีวิวแล้วรัน `20261230040000_venue_facts_and_watches.sql` แล้วใส่ขั้นต่ำ เดรสโค้ด บรรยากาศ ให้ร้านจริง
@@ -199,7 +305,7 @@ Deep link ใช้ `404.html` สำเนาของ `index.html` และ�
 5. ทำเครื่องหมายร้านแนะนำ (`is_sponsored`) ให้ฟีดไลฟ์มีแถบร้านแนะนำเหมือนโหมดทดลอง
 6. จ๊อบหมดอายุ hold อัตโนมัติ และหน้าแอดมินอนุมัติร้าน
 
-## 10. คำแนะนำฟีเจอร์ที่ยังไม่ทำ
+## 11. คำแนะนำฟีเจอร์ที่ยังไม่ทำ
 
 เรียงจากคุ้มต่อลูกค้าและร้าน:
 - มัดจำหรือกัน no-show แบบไม่ตัดเงินในแอป แต่ให้ร้านตั้งเงื่อนไขชัด
