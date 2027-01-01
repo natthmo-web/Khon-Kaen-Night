@@ -55,25 +55,25 @@ export function LoginScreen({ side }: { side: LoginSide }) {
         <header className="glass sticky top-0 z-20 px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3">
           <div className="flex items-center justify-between gap-3">
             <p className="font-display text-xl">{t(n.lang, "appName")}</p>
-            <div className="flex h-11 overflow-hidden rounded-full border border-white/12">
-              <button className={`px-3 text-xs font-medium ${n.lang === "th" ? "bg-white text-ink" : "text-muted"}`} onClick={() => n.setLang("th")} type="button">
+            <div className="glass-btn flex h-11 overflow-hidden rounded-full p-0.5">
+              <button className={`rounded-full px-3 text-xs font-medium ${n.lang === "th" ? "glass-lens text-white" : "text-white/70"}`} onClick={() => n.setLang("th")} type="button">
                 TH
               </button>
-              <button className={`px-3 text-xs font-medium ${n.lang === "en" ? "bg-white text-ink" : "text-muted"}`} onClick={() => n.setLang("en")} type="button">
+              <button className={`rounded-full px-3 text-xs font-medium ${n.lang === "en" ? "glass-lens text-white" : "text-white/70"}`} onClick={() => n.setLang("en")} type="button">
                 EN
               </button>
             </div>
           </div>
-          <div className="mt-3 grid h-11 grid-cols-2 rounded-full bg-white/6 p-1">
+          <div className="glass-btn mt-3 grid h-11 grid-cols-2 rounded-full p-1">
             <Link
               to="/login"
-              className={`flex items-center justify-center rounded-full text-sm font-medium ${venue ? "text-muted" : "glow-cta"}`}
+              className={`flex items-center justify-center rounded-full text-sm font-medium ${venue ? "text-white/70" : "glass-lens text-white"}`}
             >
               {t(n.lang, "customerLoginCta")}
             </Link>
             <Link
               to="/venue/login"
-              className={`flex items-center justify-center rounded-full text-sm font-medium ${venue ? "glow-cta" : "text-muted"}`}
+              className={`flex items-center justify-center rounded-full text-sm font-medium ${venue ? "glass-lens text-white" : "text-white/70"}`}
             >
               {t(n.lang, "venueLoginCta")}
             </Link>

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   Beer,
   Bell,
@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 import { Link } from "@tanstack/react-router";
 import { Button, Field, TextArea } from "@/components/ui/button";
+import { FloorPlan } from "@/components/kkn/floor-plan";
 import { useNight, type View } from "@/components/kkn/provider";
 import type { CopyKey } from "@/lib/kkn/i18n";
 import { t, translateKey } from "@/lib/kkn/i18n";
@@ -47,13 +48,36 @@ function tileClass(cat: string): string {
 
 function CatIcon({ cat }: { cat: string }) {
   const cls = "size-4";
-  if (cat === "pub") return <Beer className={cls} />;
-  if (cat === "bar") return <Martini className={cls} />;
-  if (cat === "nightclub") return <Sparkles className={cls} />;
-  if (cat === "lounge") return <Wine className={cls} />;
-  if (cat === "live_music") return <Music className={cls} />;
-  if (cat === "restaurant") return <Utensils className={cls} />;
-  return <Sparkles className={cls} />;
+  const stroke = 2;
+  if (cat === "pub") return <Beer className={cls} strokeWidth={stroke} />;
+  if (cat === "bar") return <Martini className={cls} strokeWidth={stroke} />;
+  if (cat === "nightclub") return <Sparkles className={cls} strokeWidth={stroke} />;
+  if (cat === "lounge") return <Wine className={cls} strokeWidth={stroke} />;
+  if (cat === "live_music") return <Music className={cls} strokeWidth={stroke} />;
+  if (cat === "restaurant") return <Utensils className={cls} strokeWidth={stroke} />;
+  return <Sparkles className={cls} strokeWidth={stroke} />;
+}
+
+function LangSwitch() {
+  const n = useNight();
+  return (
+    <div className="glass-btn flex h-11 overflow-hidden rounded-full p-0.5">
+      <button
+        className={cn("rounded-full px-3 text-xs font-medium", n.lang === "th" ? "glass-lens text-white" : "text-white/70")}
+        onClick={() => n.setLang("th")}
+        type="button"
+      >
+        TH
+      </button>
+      <button
+        className={cn("rounded-full px-3 text-xs font-medium", n.lang === "en" ? "glass-lens text-white" : "text-white/70")}
+        onClick={() => n.setLang("en")}
+        type="button"
+      >
+        EN
+      </button>
+    </div>
+  );
 }
 
 export function NightApp() {
@@ -84,78 +108,88 @@ function Frame() {
 function Phone() {
   const n = useNight();
   const locked = n.view.name === "thread";
+  const onVenue = n.view.name === "venue";
+  const mainRef = useRef<HTMLElement>(null);
+  const [compact, setCompact] = useState(false);
+  const showSwitch = !onVenue && n.view.name !== "thread" && !compact;
+
+  useEffect(() => {
+    setCompact(false);
+    mainRef.current?.scrollTo({ top: 0 });
+  }, [n.view.name, n.view.name === "venue" ? n.view.id : ""]);
+
   return (
-    <div className="relative mx-auto flex h-dvh w-full max-w-[440px] flex-col overflow-x-hidden bg-transparent lg:border-x lg:border-white/10">
-      <header className="glass sticky top-0 z-20 shrink-0 px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3">
+    <div className="relative mx-auto flex h-dvh w-full max-w-[440px] flex-col overflow-hidden bg-transparent lg:border-x lg:border-white/10">
+      <header
+        className={cn(
+          "glass z-20 shrink-0 px-4 pt-[max(0.75rem,env(safe-area-inset-top))]",
+          compact ? "pb-2" : "pb-3",
+        )}
+      >
         <div className="flex items-center justify-between gap-3">
           <div className="min-w-0">
-            <p className="font-display truncate text-xl">{t(n.lang, "appName")}</p>
-            <p className="truncate text-xs text-faint">
-              {n.mode === "live" ? (n.signedIn ? t(n.lang, "liveFoot") : t(n.lang, "liveGuestFoot")) : t(n.lang, "demoFoot")}
-            </p>
+            <p className={cn("font-display truncate", compact ? "text-lg" : "text-xl")}>{t(n.lang, "appName")}</p>
+            {compact ? null : (
+              <p className="truncate text-xs text-faint">
+                {n.mode === "live" ? (n.signedIn ? t(n.lang, "liveFoot") : t(n.lang, "liveGuestFoot")) : t(n.lang, "demoFoot")}
+              </p>
+            )}
           </div>
           <div className="flex items-center gap-2">
             <button
               type="button"
-              className="relative flex h-11 w-11 items-center justify-center rounded-full bg-white/8 text-fg"
+              className="glass-btn relative flex h-11 w-11 items-center justify-center rounded-full text-white"
               onClick={() => n.tab("alerts")}
               aria-label={t(n.lang, "navAlerts")}
             >
-              <Bell className="size-5 text-champagne" />
-              {n.unread ? (
-                <span className="absolute top-1.5 right-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-neon px-1 text-[10px] font-medium text-white tabular-nums">
-                  {n.unread > 9 ? "9+" : n.unread}
-                </span>
-              ) : null}
+              <Bell className="size-5" strokeWidth={2} />
+              {n.unread ? <span className="absolute top-2 right-2 size-2 rounded-full bg-[#ff3b30]" /> : null}
             </button>
-            <div className="flex h-11 overflow-hidden rounded-full border border-white/12">
-              <button
-                className={cn("px-3 text-xs font-medium", n.lang === "th" ? "bg-white text-ink" : "text-muted")}
-                onClick={() => n.setLang("th")}
-                type="button"
-              >
-                TH
-              </button>
-              <button
-                className={cn("px-3 text-xs font-medium", n.lang === "en" ? "bg-white text-ink" : "text-muted")}
-                onClick={() => n.setLang("en")}
-                type="button"
-              >
-                EN
-              </button>
-            </div>
+            <LangSwitch />
           </div>
         </div>
-        <div className="mt-3 grid h-11 grid-cols-2 gap-2">
-          <Link to="/login" className="glass-card flex items-center justify-center rounded-full text-sm text-fg">
-            {t(n.lang, "customerLoginCta")}
-          </Link>
-          {n.canStaff ? (
-            <Link to="/venue" className="glow-cta flex items-center justify-center rounded-full text-sm font-medium">
-              {t(n.lang, "venueDashboard")}
+        {showSwitch ? (
+          <div className="mt-3 grid h-11 grid-cols-2 gap-2">
+            <Link to="/login" className="glass-btn flex items-center justify-center rounded-full text-sm text-white">
+              {t(n.lang, "customerLoginCta")}
             </Link>
-          ) : (
-            <Link to="/venue/login" className="glass-card flex items-center justify-center rounded-full text-sm text-fg">
-              {t(n.lang, "venueLoginCta")}
-            </Link>
-          )}
-        </div>
+            {n.canStaff ? (
+              <Link to="/venue" className="glow-cta flex items-center justify-center rounded-full text-sm font-medium">
+                {t(n.lang, "venueDashboard")}
+              </Link>
+            ) : (
+              <Link to="/venue/login" className="glass-btn flex items-center justify-center rounded-full text-sm text-white">
+                {t(n.lang, "venueLoginCta")}
+              </Link>
+            )}
+          </div>
+        ) : null}
         {n.banner ? (
           <p className="mt-3 rounded-2xl bg-white/8 px-3 py-2 text-sm text-fg" role="status">
             {n.banner}
           </p>
         ) : null}
       </header>
-      <main className={cn("min-h-0 flex-1", locked ? "flex flex-col overflow-hidden" : "overflow-y-auto overflow-x-hidden")}>
+      <main
+        ref={mainRef}
+        className={cn(
+          "min-h-0 flex-1",
+          locked ? "flex flex-col overflow-hidden" : "overflow-y-auto overflow-x-hidden",
+        )}
+        onScroll={(event) => {
+          if (locked) return;
+          setCompact(event.currentTarget.scrollTop > 20);
+        }}
+      >
         <InstallPrompt />
         <Screen />
       </main>
-      <nav className="glass-bar z-20 mx-3 mb-[max(0.5rem,env(safe-area-inset-bottom))] grid shrink-0 grid-cols-5 rounded-[1.6rem]">
-        <NavButton id="discover" label={t(n.lang, "navTonight")} icon={<Sparkles className="size-5" />} tone="text-champagne" />
-        <NavButton id="bookings" label={t(n.lang, "navBooks")} icon={<Clock className="size-5" />} tone="text-cyan" />
-        <NavButton id="inbox" label={t(n.lang, "navChat")} icon={<MessageSquare className="size-5" />} tone="text-neon" />
-        <NavButton id="alerts" label={t(n.lang, "navAlerts")} icon={<Bell className="size-5" />} tone="text-violet" badge={n.unread} />
-        <NavButton id="profile" label={t(n.lang, "navMe")} icon={<UserRound className="size-5" />} tone="text-ok" />
+      <nav className="glass-bar absolute inset-x-3 bottom-[max(0.55rem,env(safe-area-inset-bottom))] z-30 grid grid-cols-5 rounded-full px-1.5 py-1">
+        <NavButton id="discover" label={t(n.lang, "navTonight")} icon={<Sparkles className="size-[22px]" strokeWidth={2} />} />
+        <NavButton id="bookings" label={t(n.lang, "navBooks")} icon={<Clock className="size-[22px]" strokeWidth={2} />} />
+        <NavButton id="inbox" label={t(n.lang, "navChat")} icon={<MessageSquare className="size-[22px]" strokeWidth={2} />} />
+        <NavButton id="alerts" label={t(n.lang, "navAlerts")} icon={<Bell className="size-[22px]" strokeWidth={2} />} badge={n.unread} />
+        <NavButton id="profile" label={t(n.lang, "navMe")} icon={<UserRound className="size-[22px]" strokeWidth={2} />} />
       </nav>
     </div>
   );
@@ -166,25 +200,25 @@ function NavButton({
   label,
   icon,
   badge,
-  tone,
 }: {
   id: "discover" | "bookings" | "inbox" | "alerts" | "profile";
   label: string;
   icon: ReactNode;
   badge?: number;
-  tone: string;
 }) {
   const n = useNight();
   const on = tabOf(n.view) === id;
   return (
-    <button type="button" className={cn("relative flex h-16 flex-col items-center justify-center gap-1 text-[11px]", on ? tone : "text-faint")} onClick={() => n.tab(id)}>
-      {icon}
-      <span>{label}</span>
-      {badge ? (
-        <span className="absolute top-2 right-3 flex h-4 min-w-4 items-center justify-center rounded-full bg-neon px-1 text-[10px] font-medium text-white tabular-nums">
-          {badge > 9 ? "9+" : badge}
-        </span>
-      ) : null}
+    <button
+      type="button"
+      className={cn("relative flex h-[3.35rem] flex-col items-center justify-center gap-0.5", on ? "text-white" : "text-white/70")}
+      onClick={() => n.tab(id)}
+    >
+      <span className={cn("relative flex h-8 w-[3.15rem] items-center justify-center rounded-full", on ? "glass-lens" : null)}>
+        {icon}
+        {badge ? <span className="absolute top-0.5 right-1.5 size-2 rounded-full bg-[#ff3b30]" /> : null}
+      </span>
+      <span className="text-[10px] leading-none">{label}</span>
     </button>
   );
 }
@@ -306,7 +340,7 @@ function DiscoverScreen() {
   }
 
   return (
-    <div className="px-4 py-4">
+    <div className="px-4 py-4 pb-[calc(5.4rem+env(safe-area-inset-bottom))]">
       <p className="text-xs tracking-[0.22em] text-cyan uppercase">{t(n.lang, "tonight")}</p>
       <h2 className="font-display mt-1 text-3xl leading-tight">{t(n.lang, "tonightTitle")}</h2>
       <p className="mt-2 text-sm text-muted">{t(n.lang, "tonightBody")}</p>
@@ -426,7 +460,7 @@ function DiscoverScreen() {
           onClick={locate}
           className={cn("flex h-11 flex-1 items-center justify-center gap-2 rounded-full text-sm", here ? "glow-cta" : "glass-card")}
         >
-          <Navigation className="size-4" />
+          <Navigation className="size-4" strokeWidth={2} />
           {here ? t(n.lang, "nearMe") : t(n.lang, "nearMeOff")}
         </button>
         <button
@@ -434,7 +468,7 @@ function DiscoverScreen() {
           onClick={() => setSavedOnly((v) => !v)}
           className={cn("flex h-11 flex-1 items-center justify-center gap-2 rounded-full text-sm", savedOnly ? "glow-cta" : "glass-card")}
         >
-          <Heart className="size-4" />
+          <Heart className="size-4" strokeWidth={2} />
           {t(n.lang, "savedOnly")}
         </button>
       </div>
@@ -482,7 +516,7 @@ function VenueCard({ venue, here }: { venue: Venue; here: { lat: number; lng: nu
             <span className="shrink-0 text-sm text-champagne tabular-nums">{"฿".repeat(venue.price_level)}</span>
           </div>
           <p className="mt-2 flex items-center gap-2 text-xs text-faint">
-            <MapPin className="size-3.5 text-cyan" />
+            <MapPin className="size-3.5 text-cyan" strokeWidth={2} />
             <span className="truncate">{venue.district}</span>
             <span>·</span>
             <span>{t(n.lang, `cat_${venue.category}` as CopyKey)}</span>
@@ -491,7 +525,7 @@ function VenueCard({ venue, here }: { venue: Venue; here: { lat: number; lng: nu
           <p className="mt-2 text-xs text-muted">{vibeOf(venue, n.lang)}</p>
           {rating !== null ? (
             <p className="mt-2 flex items-center gap-1 text-xs text-muted tabular-nums">
-              <Star className="size-3.5 fill-champagne text-champagne" />
+              <Star className="size-3.5 fill-champagne text-champagne" strokeWidth={2} />
               {rating.toFixed(1)}
             </p>
           ) : null}
@@ -500,10 +534,10 @@ function VenueCard({ venue, here }: { venue: Venue; here: { lat: number; lng: nu
       <div className="flex justify-end px-3 pb-3">
         <button
           type="button"
-          className="flex h-11 items-center gap-1 rounded-full bg-white/8 px-3 text-sm"
+          className="glass-btn flex h-11 items-center gap-1 rounded-full px-3 text-sm text-white"
           onClick={() => void n.toggleFav(venue.id)}
         >
-          <Heart className={cn("size-4", fav ? "fill-neon text-neon" : "text-muted")} />
+          <Heart className={cn("size-4", fav ? "fill-neon text-neon" : "text-white")} strokeWidth={2} />
           {fav ? t(n.lang, "unfavorite") : t(n.lang, "favorite")}
         </button>
       </div>
@@ -599,7 +633,7 @@ function VenueScreen({ id }: { id: string }) {
   }
 
   return (
-    <div className="pb-28">
+    <div className="pb-[calc(9.5rem+env(safe-area-inset-bottom))]">
       <div className="relative">
         <button type="button" className="block w-full" onClick={() => setStory(true)} aria-label={t(n.lang, "story")}>
           <img src={venue.cover} alt="" className="h-64 w-full object-cover" />
@@ -634,8 +668,8 @@ function VenueScreen({ id }: { id: string }) {
             <h2 className="font-display text-3xl tracking-tight">{n.nameOf(venue)}</h2>
             <p className="text-sm text-muted">{n.lang === "th" ? venue.name_en : venue.name_th}</p>
           </div>
-          <button type="button" className="flex h-11 items-center gap-1 rounded-full bg-white/8 px-3 text-sm" onClick={() => void n.toggleFav(venue.id)}>
-            <Heart className={cn("size-4", fav ? "fill-neon text-neon" : "text-muted")} />
+          <button type="button" className="glass-btn flex h-11 items-center gap-1 rounded-full px-3 text-sm text-white" onClick={() => void n.toggleFav(venue.id)}>
+            <Heart className={cn("size-4", fav ? "fill-neon text-neon" : "text-white")} strokeWidth={2} />
             {fav ? t(n.lang, "unfavorite") : t(n.lang, "favorite")}
           </button>
         </div>
@@ -664,14 +698,14 @@ function VenueScreen({ id }: { id: string }) {
         <div className="mt-3 grid grid-cols-2 gap-2">
           <button
             type="button"
-            className="glass-card h-11 rounded-full text-sm"
+            className="glass-btn h-11 rounded-full text-sm text-white"
             onClick={() => void n.toggleWatch(venue.id)}
           >
             {watching ? t(n.lang, "watchOff") : t(n.lang, "watchOn")}
           </button>
           <button
             type="button"
-            className="glass-card flex h-11 items-center justify-center gap-1 rounded-full text-sm"
+            className="glass-btn flex h-11 items-center justify-center gap-1 rounded-full text-sm text-white"
             onClick={() => {
               const text = inviteText({
                 venueName: n.nameOf(venue),
@@ -684,14 +718,14 @@ function VenueScreen({ id }: { id: string }) {
               });
             }}
           >
-            <Share2 className="size-4 text-cyan" />
+            <Share2 className="size-4 text-white" strokeWidth={2} />
             {t(n.lang, "shareFriends")}
           </button>
         </div>
         <p className="mt-2 text-xs text-faint">{t(n.lang, "watchHint")}</p>
         <div className="mt-4 grid grid-cols-2 gap-2">
           <a
-            className="glass-card flex h-11 items-center justify-center rounded-full text-sm"
+            className="glass-btn flex h-11 items-center justify-center rounded-full text-sm text-white"
             href={`https://www.google.com/maps/search/?api=1&query=${venue.latitude},${venue.longitude}`}
             target="_blank"
             rel="noreferrer"
@@ -724,41 +758,28 @@ function VenueScreen({ id }: { id: string }) {
 
         <h3 className="mt-6 text-sm font-medium">{t(n.lang, "floor")}</h3>
         <p className="mt-1 text-xs text-faint">{t(n.lang, "pickFirstFree")}</p>
-        <div className="relative mt-3 aspect-[5/4] overflow-hidden rounded-[1.4rem] bg-panel-2">
-          {tables.map((tb) => {
-            const isFree = free.has(tb.id);
-            const on = tableId === tb.id;
-            return (
-              <button
-                key={tb.id}
-                type="button"
-                disabled={!isFree}
-                onClick={() => {
-                  setTableId(tb.id);
-                  if (guests > tb.capacity) setGuests(tb.capacity);
-                }}
-                className={cn(
-                  "absolute flex flex-col items-center justify-center border text-xs font-medium",
-                  tb.shape === "round" ? "rounded-full" : "rounded-xl",
-                  on ? "border-transparent glow-cta" : isFree ? "border-white/15 bg-white/10 text-fg" : "border-white/8 bg-black/30 text-faint",
-                )}
-                style={{
-                  left: `${(tb.position_x / 1000) * 100}%`,
-                  top: `${(tb.position_y / 800) * 100}%`,
-                  width: `${(tb.width / 1000) * 100}%`,
-                  height: `${(tb.height / 800) * 100}%`,
-                }}
-              >
-                <span>{tb.name}</span>
-                <span className="tabular-nums">{tb.capacity}</span>
-              </button>
-            );
-          })}
-        </div>
-        <p className="mt-2 flex gap-3 text-xs text-faint">
-          <span>{t(n.lang, "free")}</span>
-          <span>{t(n.lang, "held")}</span>
-          <span className="text-champagne">{t(n.lang, "picked")}</span>
+        <FloorPlan
+          tables={tables}
+          free={free}
+          selectedId={tableId}
+          onPick={(tb) => {
+            setTableId(tb.id);
+            if (guests > tb.capacity) setGuests(tb.capacity);
+          }}
+        />
+        <p className="mt-2 flex flex-wrap gap-3 text-xs text-faint">
+          <span className="inline-flex items-center gap-1.5">
+            <span className="size-2.5 rounded-full bg-ok/80" />
+            {t(n.lang, "free")}
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="size-2.5 rounded-full bg-white/25" />
+            {t(n.lang, "held")}
+          </span>
+          <span className="inline-flex items-center gap-1.5 text-champagne">
+            <span className="size-2.5 rounded-full bg-[linear-gradient(135deg,#ff4ecd,#5ce1ff)]" />
+            {t(n.lang, "picked")}
+          </span>
         </p>
 
         <div className="mt-5 grid gap-3">
@@ -808,13 +829,13 @@ function VenueScreen({ id }: { id: string }) {
           <div className="flex items-center justify-between rounded-2xl bg-white/6 px-3">
             <span className="text-sm">{t(n.lang, "guests")}</span>
             <div className="flex items-center">
-              <button type="button" className="h-11 w-11 text-lg" onClick={() => setGuests((g) => Math.max(1, g - 1))}>
+              <button type="button" className="glass-btn h-11 w-11 rounded-full text-lg text-white" onClick={() => setGuests((g) => Math.max(1, g - 1))}>
                 −
               </button>
               <span className="w-8 text-center text-sm tabular-nums">{guests}</span>
               <button
                 type="button"
-                className="h-11 w-11 text-lg"
+                className="glass-btn h-11 w-11 rounded-full text-lg text-white"
                 onClick={() => setGuests((g) => Math.min(picked?.capacity ?? 8, g + 1))}
               >
                 +
@@ -845,8 +866,8 @@ function VenueScreen({ id }: { id: string }) {
         <div className="mt-3 grid gap-3">
           <div className="flex gap-1">
             {[1, 2, 3, 4, 5].map((s) => (
-              <button key={s} type="button" className="h-11 w-11" onClick={() => setStars(s)} aria-label={`${s}`}>
-                <Star className={cn("mx-auto size-5", s <= stars ? "fill-champagne text-champagne" : "text-faint")} />
+              <button key={s} type="button" className="glass-btn h-11 w-11 rounded-full" onClick={() => setStars(s)} aria-label={`${s}`}>
+                <Star className={cn("mx-auto size-5", s <= stars ? "fill-champagne text-champagne" : "text-white/70")} strokeWidth={2} />
               </button>
             ))}
           </div>
@@ -863,7 +884,7 @@ function VenueScreen({ id }: { id: string }) {
           </Button>
         </div>
       </div>
-      <div className="glass-bar sticky bottom-0 z-30 px-4 py-3">
+      <div className="glass-cta sticky bottom-[calc(4.85rem+env(safe-area-inset-bottom))] z-20 px-4 py-3">
         <Button size="full" disabled={busy} onClick={() => void submit()}>
           {n.mode === "live" && !n.signedIn
             ? t(n.lang, "signInToBook")
@@ -945,7 +966,7 @@ function BookingsScreen() {
   }
 
   return (
-    <div className="px-4 py-4">
+    <div className="px-4 py-4 pb-[calc(5.4rem+env(safe-area-inset-bottom))]">
       <h2 className="font-display text-3xl">{t(n.lang, "navBooks")}</h2>
       {n.canStaff ? (
         <p className="mt-2 text-sm text-muted">
@@ -1059,7 +1080,7 @@ function InboxScreen() {
   const n = useNight();
   const threads = n.threads();
   return (
-    <div className="px-4 py-4">
+    <div className="px-4 py-4 pb-[calc(5.4rem+env(safe-area-inset-bottom))]">
       <h2 className="font-display text-3xl">{t(n.lang, "inbox")}</h2>
       <ul className="mt-4 grid gap-2">
         {threads.length === 0 ? <li className="text-sm text-muted">{t(n.lang, "emptyChat")}</li> : null}
@@ -1102,7 +1123,7 @@ function ThreadScreen({ venueId, customerId }: { venueId: string; customerId: st
   }
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
+    <div className="flex min-h-0 flex-1 flex-col pb-[calc(4.9rem+env(safe-area-inset-bottom))]">
       <div className="flex items-center gap-2 border-b border-white/10 px-2 py-2">
         <Back />
         <p className="truncate text-sm font-medium">{venue ? n.nameOf(venue) : t(n.lang, "thread")}</p>
@@ -1136,7 +1157,7 @@ function ThreadScreen({ venueId, customerId }: { venueId: string; customerId: st
           className="h-11 min-w-0 flex-1 rounded-full border border-white/12 bg-white/5 px-3 text-sm outline-none focus:border-neon"
         />
         <Button type="submit" aria-label={t(n.lang, "sendMsg")}>
-          <Send className="size-4" />
+          <Send className="size-4" strokeWidth={2} />
         </Button>
       </form>
     </div>
@@ -1151,7 +1172,7 @@ function AlertsScreen() {
   const rows = n.notices();
   const watchedEvents = n.events.filter((ev) => n.watchedIds.includes(ev.venue_id));
   return (
-    <div className="px-4 py-4">
+    <div className="px-4 py-4 pb-[calc(5.4rem+env(safe-area-inset-bottom))]">
       <h2 className="font-display text-3xl">{t(n.lang, "alerts")}</h2>
       {watchedEvents.length > 0 ? (
         <ul className="mt-4 grid gap-2">
@@ -1200,7 +1221,7 @@ function ProfileScreen() {
   }, [n.contact.full_name, n.contact.phone, n.mode, n.viewAs]);
 
   return (
-    <div className="grid gap-6 px-4 py-4 pb-24">
+    <div className="grid gap-6 px-4 py-4 pb-[calc(5.4rem+env(safe-area-inset-bottom))]">
       <div>
         <h2 className="font-display text-3xl">{t(n.lang, "profile")}</h2>
         <p className="mt-1 text-xs text-faint">{n.signedIn ? n.email : n.mode === "live" ? t(n.lang, "guestLive") : t(n.lang, "demo")}</p>
@@ -1316,15 +1337,15 @@ function ChatHandoff({
   );
 }
 
-function Back({ overlay = false }: { overlay?: boolean }) {
+function Back(_props: { overlay?: boolean } = {}) {
   const n = useNight();
   return (
     <button
       type="button"
       onClick={() => n.back()}
-      className={cn("flex h-11 items-center gap-1 rounded-full px-3 text-sm", overlay ? "glass text-fg" : "text-fg")}
+      className="glass-btn flex h-11 items-center gap-1 rounded-full px-3 text-sm text-white"
     >
-      <ChevronLeft className="size-4" />
+      <ChevronLeft className="size-4" strokeWidth={2} />
       {t(n.lang, "back")}
     </button>
   );
