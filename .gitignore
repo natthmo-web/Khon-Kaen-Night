@@ -5,3 +5,11 @@ web-mvp/pages-dist/
 web-mvp/.tanstack/
 .DS_Store
 web-mvp/.vercel/
+web-mvp/native-dist/
+web-mvp/android/.gradle/
+web-mvp/android/app/build/
+web-mvp/android/build/
+web-mvp/android/captures/
+web-mvp/android/local.properties
+web-mvp/ios/App/Pods/
+web-mvp/ios/DerivedData/

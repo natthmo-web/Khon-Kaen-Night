@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Khon Kaen Night</string>
+    <string name="title_activity_main">Khon Kaen Night</string>
+    <string name="package_name">com.khonkaennight.app</string>
+    <string name="custom_url_scheme">com.khonkaennight.app</string>
+</resources>

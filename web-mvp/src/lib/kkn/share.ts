@@ -19,7 +19,8 @@ export async function shareNight(title: string, text: string): Promise<"shared" 
       /* fall through to LINE */
     }
   }
-  window.open(lineShareUrl(text), "_blank", "noopener,noreferrer");
+  const { openExternalUrl } = await import("./native");
+  await openExternalUrl(lineShareUrl(text));
   return "line";
 }
 

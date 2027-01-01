@@ -2,6 +2,7 @@ import { createRootRoute, HeadContent, Outlet, Scripts } from "@tanstack/react-r
 import { AuthProvider } from "@/lib/auth/provider";
 import { NightProvider } from "@/components/kkn/provider";
 import { PreviewHostBridge } from "@/components/preview-host-bridge";
+import { NativeShell } from "@/components/kkn/native-shell";
 import appCss from "../styles.css?url";
 import promptThai400 from "../fonts/prompt-thai-400.woff2?url";
 import promptLatin400 from "../fonts/prompt-latin-400.woff2?url";
@@ -46,6 +47,7 @@ export const Route = createRootRoute({
       </head>
       <body>
         <PreviewHostBridge />
+        <NativeShell />
         <AuthProvider>
           <NightProvider>
             <Outlet />

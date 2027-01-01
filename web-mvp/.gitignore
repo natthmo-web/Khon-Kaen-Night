@@ -4,3 +4,16 @@ dist/
 pages-dist/
 .tanstack/
 .vercel/
+native-dist/
+dist-apk/
+icons/
+android/.gradle/
+android/app/build/
+android/build/
+android/captures/
+android/local.properties
+android/.idea/
+ios/App/Pods/
+ios/App/Podfile.lock
+ios/DerivedData/
+ios/App/App/public/

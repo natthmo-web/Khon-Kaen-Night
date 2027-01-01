@@ -10,6 +10,10 @@
     "dev": "node scripts/with-app-env.mjs vite dev --host 0.0.0.0 --port 8080",
     "build": "node scripts/with-app-env.mjs vite build && npm run db:migrate",
     "build:pages": "GITHUB_PAGES=true PAGES_BASE=/Khon-Kaen-Night/ node scripts/with-app-env.mjs vite build && node scripts/prepare-pages.mjs",
+    "build:native": "NATIVE_APP=true node scripts/with-app-env.mjs vite build && node scripts/prepare-native.mjs",
+    "cap:sync": "npm run build:native && npx cap sync",
+    "cap:android": "npm run build:native && npx cap sync android",
+    "cap:ios": "npm run build:native && npx cap sync ios",
     "db:migrate": "node scripts/migrate.mjs",
     "build:dev": "node scripts/with-app-env.mjs vite build --mode development",
     "preview": "node scripts/with-app-env.mjs vite preview",
@@ -22,6 +26,13 @@
     "format": "prettier --write ."
   },
   "dependencies": {
+    "@capacitor/android": "^9.2.1",
+    "@capacitor/app": "^9.0.3",
+    "@capacitor/browser": "^9.0.3",
+    "@capacitor/core": "^9.2.1",
+    "@capacitor/ios": "^9.2.1",
+    "@capacitor/splash-screen": "^9.0.3",
+    "@capacitor/status-bar": "^9.0.4",
     "@electric-sql/pglite": "^0.5.4",
     "@hookform/resolvers": "^5.7.0",
     "@radix-ui/react-accordion": "^1.2.12",
@@ -81,6 +92,8 @@
     "zustand": "^5.0.0"
   },
   "devDependencies": {
+    "@capacitor/assets": "^4.0.0",
+    "@capacitor/cli": "^9.2.1",
     "@eslint/js": "^9.20.0",
     "@types/node": "^22.16.5",
     "@types/pg": "^8.11.10",
