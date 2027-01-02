@@ -101,6 +101,44 @@ export function vibeOf(venue: Venue, lang: Lang): string {
   return lang === "th" ? facts.vibe_th : facts.vibe_en;
 }
 
+const MOOD_ALIASES: Record<string, string[]> = {
+  แจ๊ส: ["แจ๊ส", "jazz"],
+  jazz: ["jazz", "แจ๊ส"],
+  สด: ["สด", "live", "live_music", "ดนตรีสด"],
+  live: ["live", "สด", "live_music", "ดนตรีสด"],
+  ชิล: ["ชิล", "ชิลล์", "chill"],
+  วิว: ["วิว", "view", "outdoor"],
+};
+
+export function venueSearchHay(venue: Venue): string {
+  const facts = factsOf(venue);
+  return [
+    venue.name_th,
+    venue.name_en,
+    venue.district,
+    venue.address,
+    venue.category,
+    venue.vibe_th,
+    venue.vibe_en,
+    facts.vibe_th,
+    facts.vibe_en,
+    venue.description_th,
+    venue.description_en,
+    ...(venue.facilities ?? []),
+  ]
+    .filter(Boolean)
+    .join(" ")
+    .toLowerCase();
+}
+
+export function venueMatchesMood(venue: Venue, mood: string): boolean {
+  const needle = mood.trim().toLowerCase();
+  if (!needle) return true;
+  const hay = venueSearchHay(venue);
+  const aliases = MOOD_ALIASES[mood] ?? MOOD_ALIASES[needle] ?? [needle];
+  return aliases.some((alias) => hay.includes(alias.toLowerCase()));
+}
+
 export function haversineKm(aLat: number, aLng: number, bLat: number, bLng: number): number {
   const toRad = (n: number) => (n * Math.PI) / 180;
   const dLat = toRad(bLat - aLat);

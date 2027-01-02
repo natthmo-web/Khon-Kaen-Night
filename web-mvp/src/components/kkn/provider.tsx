@@ -40,6 +40,8 @@ type Result = { ok: true } | { ok: false; code: string; message?: string };
 
 type NightContextValue = {
   ready: boolean;
+  catalogReady: boolean;
+  authReady: boolean;
   now: Date | null;
   lang: Lang;
   setLang: (lang: Lang) => void;
@@ -230,6 +232,8 @@ export function NightProvider({ children }: { children: ReactNode }) {
   const navigate = useNavigate();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const [ready, setReady] = useState(false);
+  const [catalogReady, setCatalogReady] = useState(false);
+  const [authReady, setAuthReady] = useState(false);
   const [now, setNow] = useState<Date | null>(null);
   const [lang, setLangState] = useState<Lang>("th");
   const [viewAs, setViewAs] = useState<ViewAs>("customer");
@@ -307,6 +311,7 @@ export function NightProvider({ children }: { children: ReactNode }) {
         if (!cancel && cached && !keepDemo) {
           setCatalog(cached);
           setMode("live");
+          setCatalogReady(true);
         }
         const publicCatalog = await fetchPublicCatalog();
         if (!cancel && publicCatalog.ok && !keepDemo) {
@@ -314,6 +319,12 @@ export function NightProvider({ children }: { children: ReactNode }) {
           writeCatalogCache(publicCatalog.catalog);
           setMode("live");
         }
+      } catch {
+        /* demo remains usable */
+      } finally {
+        if (!cancel) setCatalogReady(true);
+      }
+      try {
         const sb = await getSb();
         const { data } = await sb.auth.getSession();
         if (cancel || !data.session) return;
@@ -340,7 +351,9 @@ export function NightProvider({ children }: { children: ReactNode }) {
           setThreadReads(next);
         }
       } catch {
-        /* demo remains usable */
+        /* session restore is best-effort; guarded routes wait for authReady */
+      } finally {
+        if (!cancel) setAuthReady(true);
       }
     })();
     const timer = window.setInterval(() => setNow(new Date()), 30_000);
@@ -458,6 +471,8 @@ export function NightProvider({ children }: { children: ReactNode }) {
 
   const value: NightContextValue = {
     ready,
+    catalogReady,
+    authReady,
     now,
     lang,
     setLang: (next) => {
@@ -966,7 +981,7 @@ export function NightProvider({ children }: { children: ReactNode }) {
       setStack([{ name: "discover" }]);
     },
     tableById: (id) => tables.find((t) => t.id === id),
-    venueById: (id) => venues.find((v) => v.id === id),
+    venueById: (id) => venues.find((v) => v.id === id || v.slug === id),
     nameOf: (v) => venueName(v, lang),
     blurbOf: (v) => venueBlurb(v, lang),
   };

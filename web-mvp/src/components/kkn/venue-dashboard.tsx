@@ -3,7 +3,7 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import { Button, Field, TextArea } from "@/components/ui/button";
 import { useNight } from "@/components/kkn/provider";
 import { t, type CopyKey } from "@/lib/kkn/i18n";
-import { atBkk, bkkYmd, defaultNight, formatWhen, hoursMissing } from "@/lib/kkn/time";
+import { atBkk, bkkYmd, defaultNight, formatClock, formatWhen, hoursMissing } from "@/lib/kkn/time";
 import type { Booking } from "@/lib/kkn/types";
 import { cn } from "@/lib/cn";
 
@@ -23,7 +23,7 @@ export function VenueDashboard() {
   const [publish, setPublish] = useState(true);
 
   useEffect(() => {
-    if (!n.ready) return;
+    if (!n.ready || !n.authReady) return;
     if (n.mode === "live" && !n.signedIn) {
       n.flash(t(n.lang, "needVenueLogin"));
       void navigate({ to: "/venue/login" });
@@ -34,9 +34,9 @@ export function VenueDashboard() {
       return;
     }
     if (n.viewAs !== "staff") n.setViewAs("staff");
-  }, [n.ready, n.mode, n.signedIn, n.canStaff, n.lang, n.viewAs, n.setViewAs, n.flash, navigate]);
+  }, [n.ready, n.authReady, n.mode, n.signedIn, n.canStaff, n.lang, n.viewAs, n.setViewAs, n.flash, navigate]);
 
-  if (!n.ready || !n.canStaff) {
+  if (!n.ready || !n.authReady || !n.canStaff) {
     return (
       <div className="grid min-h-dvh place-items-center px-4 text-sm text-muted">
         {t(n.lang, "splash")}
@@ -103,6 +103,9 @@ export function VenueDashboard() {
     setDesc("");
     setEditing(null);
     setPublish(true);
+    const next = defaultNight(n.now ?? new Date());
+    setYmd(next.ymd);
+    setHm(next.hm);
   }
 
   return (
@@ -240,6 +243,7 @@ export function VenueDashboard() {
                         setTitleEn(ev.title_en);
                         setDesc(ev.description_th ?? "");
                         setYmd(bkkYmd(new Date(ev.start_at)));
+                        setHm(formatClock(ev.start_at));
                         setPublish((ev.status ?? "published") === "published");
                       }}
                     >
