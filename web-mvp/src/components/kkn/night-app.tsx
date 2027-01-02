@@ -30,7 +30,7 @@ import { venueIsOpen } from "@/lib/kkn/engine";
 import { bookingChatSummary, lineChatUrl, messengerChatUrl } from "@/lib/kkn/chat";
 import { venueShareUrl } from "@/lib/kkn/paths";
 import { inviteText, lineShareUrl, shareNight } from "@/lib/kkn/share";
-import { crowdKey, dressOf, factsOf, formatKm, haversineKm, vibeOf } from "@/lib/kkn/venue-facts";
+import { crowdKey, dressOf, factsOf, formatKm, haversineKm, venueMatchesMood, venueSearchHay, vibeOf } from "@/lib/kkn/venue-facts";
 import type { Booking, BookingStatus, Venue } from "@/lib/kkn/types";
 import { cn } from "@/lib/cn";
 import { isNativeApp } from "@/lib/kkn/native";
@@ -304,21 +304,36 @@ function DiscoverScreen() {
   const [here, setHere] = useState<{ lat: number; lng: number } | null>(null);
   const [geoErr, setGeoErr] = useState(false);
 
+  const scoped = useMemo(
+    () =>
+      n.venues.filter((v) => {
+        if (cat !== "all" && v.category !== cat) return false;
+        if (savedOnly && !n.isFav(v.id)) return false;
+        return true;
+      }),
+    [n, cat, savedOnly],
+  );
+
+  const moodCounts = useMemo(() => {
+    const counts: Record<string, number> = {};
+    for (const chip of ["แจ๊ส", "jazz", "สด", "live", "ชิล", "วิว"]) {
+      counts[chip] = scoped.filter((v) => venueMatchesMood(v, chip)).length;
+    }
+    return counts;
+  }, [scoped]);
+
   const list = useMemo(() => {
-    const rows = n.venues.filter((v) => {
-      if (cat !== "all" && v.category !== cat) return false;
-      if (savedOnly && !n.isFav(v.id)) return false;
-      const vibe = `${vibeOf(v, "th")} ${vibeOf(v, "en")} ${v.vibe_th ?? ""} ${v.vibe_en ?? ""} ${v.description_th} ${v.description_en} ${v.category}`;
-      const hay = `${v.name_th} ${v.name_en} ${v.district} ${v.address} ${vibe}`.toLowerCase();
-      if (q.trim() && !hay.includes(q.trim().toLowerCase())) return false;
-      if (mood && !vibe.toLowerCase().includes(mood.toLowerCase())) return false;
+    const rows = scoped.filter((v) => {
+      const hay = venueSearchHay(v);
+      if (q.trim() && !hay.includes(q.trim().toLowerCase()) && !venueMatchesMood(v, q.trim())) return false;
+      if (mood && !venueMatchesMood(v, mood)) return false;
       return true;
     });
     if (!here) return rows;
     return [...rows].sort(
       (a, b) => haversineKm(here.lat, here.lng, a.latitude, a.longitude) - haversineKm(here.lat, here.lng, b.latitude, b.longitude),
     );
-  }, [n, cat, savedOnly, q, here, mood]);
+  }, [scoped, q, here, mood]);
 
   const sponsored = [...n.venues]
     .filter((v) => v.is_sponsored)
@@ -477,16 +492,24 @@ function DiscoverScreen() {
       </div>
       {geoErr ? <p className="mt-2 text-xs text-warn">{t(n.lang, "noGeo")}</p> : null}
       <div className="mt-3 flex flex-wrap gap-2">
-        {["", "แจ๊ส", "jazz", "สด", "live", "ชิล", "วิว"].map((chip) => (
-          <button
-            key={chip || "all"}
-            type="button"
-            onClick={() => setMood(chip)}
-            className={cn("h-9 rounded-full px-3 text-xs", mood === chip ? "glow-cta" : "glass-card")}
-          >
-            {chip ? chip : t(n.lang, "moodAll")}
-          </button>
-        ))}
+        {["", "แจ๊ส", "jazz", "สด", "live", "ชิล", "วิว"].map((chip) => {
+          const empty = Boolean(chip) && (moodCounts[chip] ?? 0) === 0;
+          return (
+            <button
+              key={chip || "all"}
+              type="button"
+              disabled={empty}
+              onClick={() => setMood(chip)}
+              className={cn(
+                "h-9 rounded-full px-3 text-xs",
+                mood === chip ? "glow-cta" : "glass-card",
+                empty ? "cursor-not-allowed opacity-40" : null,
+              )}
+            >
+              {chip ? chip : t(n.lang, "moodAll")}
+            </button>
+          );
+        })}
       </div>
 
       <div className="mt-5 grid gap-4">
@@ -585,7 +608,7 @@ function VenueScreen({ id }: { id: string }) {
   const [stars, setStars] = useState(5);
   const [story, setStory] = useState(false);
 
-  const tables = n.tables.filter((tb) => tb.venue_id === id);
+  const tables = n.tables.filter((tb) => tb.venue_id === (venue?.id ?? id));
   const start = atBkk(ymd, hm);
   const end = new Date(start.getTime() + hours * 3600 * 1000);
   const free = useMemo(() => (venue ? n.freeIds(venue.id, start, end, guests) : new Set<string>()), [n, venue, start.getTime(), end.getTime(), guests]);
@@ -602,12 +625,15 @@ function VenueScreen({ id }: { id: string }) {
     if (first) setTableId(first.id);
   }, [free, tables, tableId]);
   const picked = tables.find((tb) => tb.id === tableId) ?? null;
+  useEffect(() => {
+    document.querySelector("main")?.scrollTo({ top: 0 });
+  }, [id]);
 
   if (!venue) {
     return (
       <div className="p-4">
         <Back />
-        <p className="text-sm text-muted">{t(n.lang, "emptyVenues")}</p>
+        <p className="text-sm text-muted">{n.catalogReady ? t(n.lang, "venueMissing") : t(n.lang, "venueLoading")}</p>
       </div>
     );
   }
@@ -618,9 +644,6 @@ function VenueScreen({ id }: { id: string }) {
   const facts = factsOf(venue);
   const crowd = crowdKey(free.size, tables.filter((tb) => tb.is_active).length);
   const parking = venue.facilities.includes("parking");
-  useEffect(() => {
-    document.querySelector("main")?.scrollTo({ top: 0 });
-  }, [id]);
 
   async function submit() {
     if (!venue) return;
@@ -1377,33 +1400,31 @@ function ChatHandoff({
   const facebook = messengerChatUrl(venue, text);
   return (
     <div className="mt-3 grid gap-2">
-      <p className="text-xs text-faint">{t(n.lang, "chatHandoffHint")}</p>
-      <div className="grid grid-cols-2 gap-2">
-        {line ? (
-          <a
-            className="flex h-11 items-center justify-center rounded-full bg-[#06c755] text-sm font-medium text-white"
-            href={line}
-            target="_blank"
-            rel="noreferrer"
-          >
-            {t(n.lang, "sendLine")}
-          </a>
-        ) : (
-          <p className="flex h-11 items-center justify-center rounded-full bg-white/6 text-xs text-muted">{t(n.lang, "lineMissing")}</p>
-        )}
-        {facebook ? (
-          <a
-            className="flex h-11 items-center justify-center rounded-full bg-[#1877f2] text-sm font-medium text-white"
-            href={facebook}
-            target="_blank"
-            rel="noreferrer"
-          >
-            {t(n.lang, "sendFacebook")}
-          </a>
-        ) : (
-          <p className="flex h-11 items-center justify-center rounded-full bg-white/6 text-xs text-muted">{t(n.lang, "facebookMissing")}</p>
-        )}
-      </div>
+      {line || facebook ? <p className="text-xs text-faint">{t(n.lang, "chatHandoffHint")}</p> : null}
+      {line || facebook ? (
+        <div className={cn("grid gap-2", line && facebook ? "grid-cols-2" : "grid-cols-1")}>
+          {line ? (
+            <a
+              className="flex h-11 items-center justify-center rounded-full bg-[#06c755] text-sm font-medium text-white"
+              href={line}
+              target="_blank"
+              rel="noreferrer"
+            >
+              {t(n.lang, "sendLine")}
+            </a>
+          ) : null}
+          {facebook ? (
+            <a
+              className="flex h-11 items-center justify-center rounded-full bg-[#1877f2] text-sm font-medium text-white"
+              href={facebook}
+              target="_blank"
+              rel="noreferrer"
+            >
+              {t(n.lang, "sendFacebook")}
+            </a>
+          ) : null}
+        </div>
+      ) : null}
       <button
         type="button"
         className="glass-btn h-11 rounded-full text-sm text-white"

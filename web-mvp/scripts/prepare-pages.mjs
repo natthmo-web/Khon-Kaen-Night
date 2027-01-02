@@ -78,4 +78,42 @@ if (!indexPath) {
 copyFileSync(indexPath, join(out, "index.html"));
 copyFileSync(join(out, "index.html"), join(out, "404.html"));
 writeFileSync(join(out, ".nojekyll"), "");
-console.log("[pages] wrote", out, "from", source);
+
+const STATIC_ROUTES = ["login", "bookings", "alerts", "profile", "chat", "admin", "venue", "venue/login", "venue/onboard"];
+const CATALOG_SLUGS = [
+  "baan-lao",
+  "bueng-roof",
+  "solo-room",
+  "stage-khon",
+  "lang-maan",
+  "casa-notte",
+  "rabiang-mai",
+  "hong-muet",
+  "u-bar-campus",
+];
+
+function writeRouteShell(route) {
+  const dir = join(out, route);
+  mkdirSync(dir, { recursive: true });
+  copyFileSync(join(out, "index.html"), join(dir, "index.html"));
+}
+
+async function approvedSlugs() {
+  const url = "https://xhmlirjwkndvtvjgkwbe.supabase.co";
+  const key = "sb_publishable_kxYweoPIdapnPFs4z3sTog_KB-k5ZeG";
+  try {
+    const res = await fetch(`${url}/rest/v1/venues?select=slug&status=eq.approved`, {
+      headers: { apikey: key, Authorization: `Bearer ${key}` },
+    });
+    if (!res.ok) return [];
+    const rows = await res.json();
+    return Array.isArray(rows) ? rows.map((row) => row.slug).filter((slug) => typeof slug === "string" && slug) : [];
+  } catch {
+    return [];
+  }
+}
+
+for (const route of STATIC_ROUTES) writeRouteShell(route);
+const slugs = [...new Set([...CATALOG_SLUGS, ...(await approvedSlugs())])];
+for (const slug of slugs) writeRouteShell(`v/${slug}`);
+console.log("[pages] wrote", out, "from", source, "routes", STATIC_ROUTES.length, "venues", slugs.length);

@@ -33,6 +33,7 @@ export function VenueOnboard() {
   const [busy, setBusy] = useState(false);
 
   async function submit() {
+    if (!n.authReady) return;
     if (!n.signedIn) {
       void navigate({ to: "/venue/login" });
       return;
@@ -64,7 +65,9 @@ export function VenueOnboard() {
     <div className="mx-auto grid min-h-dvh w-full max-w-[440px] gap-3 px-4 py-6">
       <h1 className="font-display text-3xl">{t(n.lang, "venueOnboardTitle")}</h1>
       <p className="text-sm text-muted">{t(n.lang, "venueOnboardBody")}</p>
-      {!n.signedIn ? (
+      {!n.authReady ? (
+        <p className="text-sm text-muted">{t(n.lang, "splash")}</p>
+      ) : !n.signedIn ? (
         <Link to="/venue/login" className="glow-cta flex h-11 items-center justify-center rounded-2xl text-sm font-medium">
           {t(n.lang, "venueLoginCta")}
         </Link>

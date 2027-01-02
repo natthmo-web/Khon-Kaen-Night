@@ -16,8 +16,17 @@ export function AdminPage() {
   }
 
   useEffect(() => {
+    if (!n.authReady || n.liveRole !== "admin") return;
     void reload();
-  }, []);
+  }, [n.authReady, n.liveRole]);
+
+  if (!n.ready || !n.authReady) {
+    return (
+      <div className="grid min-h-dvh place-items-center px-4 text-sm text-muted">
+        {t(n.lang, "splash")}
+      </div>
+    );
+  }
 
   if (n.liveRole !== "admin") {
     return (
