@@ -10,6 +10,8 @@ export function LoginScreen({ side }: { side: LoginSide }) {
   const navigate = useNavigate();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [fullName, setFullName] = useState("");
+  const [phone, setPhone] = useState("");
   const [msg, setMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const venue = side === "venue";
@@ -17,13 +19,11 @@ export function LoginScreen({ side }: { side: LoginSide }) {
   async function submit(kind: "in" | "up") {
     setBusy(true);
     setMsg(null);
-    const res = kind === "in" ? await n.connect(email, password, side) : await n.register(email, password);
+    const res = kind === "in" ? await n.connect(email, password, side) : await n.register(email, password, fullName, phone);
     setBusy(false);
     if (!res.ok) {
       if (res.code === "no_venue_permission") {
-        setMsg(t(n.lang, "noVenuePermission"));
-        n.flash(t(n.lang, "noVenuePermission"));
-        void navigate({ to: "/" });
+        void navigate({ to: "/venue/onboard" });
         return;
       }
       if (res.code === "confirm_email") {
@@ -33,7 +33,7 @@ export function LoginScreen({ side }: { side: LoginSide }) {
       setMsg(res.message || t(n.lang, "err.unknown"));
       return;
     }
-    void navigate({ to: venue ? "/venue" : "/" });
+    void navigate({ to: venue ? (kind === "up" ? "/venue/onboard" : "/venue") : "/" });
   }
 
   function demo() {
@@ -86,14 +86,14 @@ export function LoginScreen({ side }: { side: LoginSide }) {
           </div>
           <Field label={t(n.lang, "email")} type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} />
           <Field label={t(n.lang, "password")} type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
+          <Field label={t(n.lang, "signupName")} value={fullName} onChange={(e) => setFullName(e.target.value)} />
+          {venue ? null : <Field label={t(n.lang, "signupPhone")} inputMode="tel" value={phone} onChange={(e) => setPhone(e.target.value)} />}
           <Button size="full" disabled={busy} onClick={() => void submit("in")}>
             {t(n.lang, "signIn")}
           </Button>
-          {venue ? null : (
-            <Button size="full" variant="line" disabled={busy} onClick={() => void submit("up")}>
-              {t(n.lang, "signUp")}
-            </Button>
-          )}
+          <Button size="full" variant="line" disabled={busy} onClick={() => void submit("up")}>
+            {t(n.lang, venue ? "venueSignup" : "signUp")}
+          </Button>
           <Button size="full" variant="quiet" onClick={demo}>
             {t(n.lang, venue ? "demoStaffLogin" : "demoCustomerLogin")}
           </Button>

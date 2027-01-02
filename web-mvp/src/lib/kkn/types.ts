@@ -18,7 +18,9 @@ export type BookingStatus =
   | "rejected"
   | "cancelled"
   | "expired"
-  | "completed";
+  | "completed"
+  | "seated"
+  | "no_show";
 
 export type DayKey = "sun" | "mon" | "tue" | "wed" | "thu" | "fri" | "sat";
 export type Hours = Partial<Record<DayKey, { open: string; close: string }[]>>;
@@ -38,7 +40,7 @@ export type Venue = {
   longitude: number;
   phone: string;
   cover: string;
-  status: "approved";
+  status: "approved" | "pending_review" | "draft" | "rejected" | "suspended";
   opening_hours: Hours;
   price_level: 1 | 2 | 3 | 4;
   facilities: string[];

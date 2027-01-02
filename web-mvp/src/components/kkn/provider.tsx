@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { useNavigate, useRouterState } from "@tanstack/react-router";
 import { demoEvents, TABLES, VENUES, venueBlurb, venueName } from "@/lib/kkn/catalog";
 import {
   availableTableIds,
@@ -15,28 +16,25 @@ import {
   fetchAvailableTableIds,
   fetchLive,
   fetchPublicCatalog,
+  fetchThreadReadsLive,
   fetchWatchesLive,
   getSb,
+  markThreadReadLive,
   setWatchLive,
   saveEventLive,
   setTableActiveLive,
   signInLive,
   signOutLive,
   signUpLive,
+  submitVenueLive,
   type LiveSnapshot,
   type PublicCatalog,
 } from "@/lib/kkn/live";
+import { pathForView, viewFromPath } from "@/lib/kkn/paths";
 import { makeSeed } from "@/lib/kkn/seed";
 import type { Contact, DemoDB, DemoPersona, Lang, LoginSide, Member, NightEvent, Venue, ViewAs, VTable } from "@/lib/kkn/types";
 
-export type View =
-  | { name: "discover" }
-  | { name: "venue"; id: string }
-  | { name: "bookings" }
-  | { name: "inbox" }
-  | { name: "thread"; venueId: string; customerId: string }
-  | { name: "alerts" }
-  | { name: "profile" };
+export type View = import("@/lib/kkn/paths").AppView;
 
 type Result = { ok: true } | { ok: false; code: string; message?: string };
 
@@ -87,8 +85,23 @@ type NightContextValue = {
   queue: () => import("@/lib/kkn/types").Booking[];
   notices: () => import("@/lib/kkn/types").Notice[];
   unread: number;
-  threads: () => { venueId: string; customerId: string; last: string; at: string }[];
+  threads: () => { venueId: string; customerId: string; last: string; at: string; unread: number }[];
+  unreadThreads: number;
+  markThreadRead: (venueId: string, customerId: string) => Promise<void>;
   messagesFor: (venueId: string, customerId: string) => import("@/lib/kkn/types").ChatMsg[];
+  canReview: (venueId: string) => boolean;
+  submitVenue: (input: {
+    nameTh: string;
+    nameEn: string;
+    category: import("@/lib/kkn/types").Category;
+    hours: Record<string, string>;
+    lineId: string;
+    facebookUrl: string;
+    coverUrl: string;
+    phone: string;
+    district: string;
+    address: string;
+  }) => Promise<Result>;
   createBooking: (input: {
     tableId: string;
     startsAt: Date;
@@ -101,7 +114,7 @@ type NightContextValue = {
   cancelMine: (bookingId: string) => Promise<Result>;
   setStatus: (
     bookingId: string,
-    status: "confirmed" | "rejected" | "completed" | "cancelled",
+    status: "confirmed" | "rejected" | "completed" | "cancelled" | "seated" | "no_show",
     note: string | null,
     reason: string | null,
   ) => Promise<Result>;
@@ -110,7 +123,7 @@ type NightContextValue = {
   markAlertsRead: () => Promise<void>;
   saveContact: (next: Contact) => Promise<Result>;
   connect: (email: string, password: string, side?: LoginSide) => Promise<Result>;
-  register: (email: string, password: string) => Promise<Result>;
+  register: (email: string, password: string, fullName?: string, phone?: string) => Promise<Result>;
   enterDemo: (side: LoginSide) => void;
   setTableActive: (tableId: string, isActive: boolean) => Promise<Result>;
   savePromo: (input: {
@@ -200,7 +213,22 @@ function canManageVenue(role: string, members: Member[], userId: string, venueId
   return members.some((m) => m.user_id === userId && m.venue_id === venueId && (m.role === "owner" || m.role === "manager"));
 }
 
+const DEMO_CUSTOMER: Contact = { full_name: "นัฐธารัตน์ ดีเอ็นจี", phone: "0812345678" };
+const READ_KEY = "kkn-thread-read-v1";
+
+function readLocalReads(): Record<string, string> {
+  try {
+    const raw = localStorage.getItem(READ_KEY);
+    const parsed = raw ? (JSON.parse(raw) as Record<string, string>) : {};
+    return parsed && typeof parsed === "object" ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
 export function NightProvider({ children }: { children: ReactNode }) {
+  const navigate = useNavigate();
+  const pathname = useRouterState({ select: (s) => s.location.pathname });
   const [ready, setReady] = useState(false);
   const [now, setNow] = useState<Date | null>(null);
   const [lang, setLangState] = useState<Lang>("th");
@@ -214,11 +242,12 @@ export function NightProvider({ children }: { children: ReactNode }) {
   const [live, setLive] = useState<LiveSnapshot | null>(null);
   const [catalog, setCatalog] = useState<PublicCatalog | null>(null);
   const [liveFree, setLiveFree] = useState<Record<string, string[]>>({});
-  const [customer, setCustomer] = useState<Contact>({ full_name: "นัฐธารัตน์ ดีเอ็นจี", phone: "0812345678" });
+  const [customer, setCustomer] = useState<Contact>({ full_name: "", phone: "" });
   const [staffContact, setStaffContact] = useState<Contact>({ full_name: "ศิริพร แสงเมือง", phone: "0890001122" });
   const [stack, setStack] = useState<View[]>([{ name: "discover" }]);
   const [banner, setBanner] = useState<string | null>(null);
   const [watches, setWatches] = useState<string[]>([]);
+  const [threadReads, setThreadReads] = useState<Record<string, string>>({});
 
   const reload = useCallback(async () => {
     const loaded = await fetchLive();
@@ -262,6 +291,7 @@ export function NightProvider({ children }: { children: ReactNode }) {
     }
     setNow(new Date());
     setWatches(readWatches());
+    setThreadReads(readLocalReads());
     setReady(true);
     void (async () => {
       try {
@@ -302,6 +332,12 @@ export function NightProvider({ children }: { children: ReactNode }) {
         if (!cancel && remote) {
           setWatches(remote);
           writeWatches(remote);
+        }
+        const reads = await fetchThreadReadsLive(loaded.snap.userId);
+        if (!cancel && reads) {
+          const next: Record<string, string> = { ...readLocalReads() };
+          for (const row of reads) next[`${row.venue_id}:${row.customer_id}`] = row.last_read_at;
+          setThreadReads(next);
         }
       } catch {
         /* demo remains usable */
@@ -399,7 +435,21 @@ export function NightProvider({ children }: { children: ReactNode }) {
     return allEvents.filter((e) => (e.status ?? "published") === "published");
   }, [allEvents]);
 
-  const noticeUser = viewAs === "staff" && canStaff ? staffActor : customerActor;
+  useEffect(() => {
+    if (!ready) return;
+    const next = viewFromPath(pathname, venues, customerActor);
+    if (!next) return;
+    setStack((current) => {
+      const top = current[current.length - 1];
+      if (top && JSON.stringify(top) === JSON.stringify(next)) return current;
+      if (next.name === "discover" || next.name === "bookings" || next.name === "inbox" || next.name === "alerts" || next.name === "profile") {
+        return [next];
+      }
+      return [current[0] ?? { name: "discover" }, next];
+    });
+  }, [ready, pathname, venues, customerActor]);
+
+  const noticeUser = canStaff && viewAs === "staff" ? staffActor : canStaff ? staffActor : customerActor;
   const reviews = mode === "live" ? (live?.reviews ?? catalog?.reviews ?? []) : db.reviews;
   const favorites = mode === "live" && live ? live.favorites : mode === "live" ? [] : db.favorites;
   const bookings = mode === "live" && live ? live.bookings : mode === "live" ? [] : db.bookings;
@@ -433,9 +483,22 @@ export function NightProvider({ children }: { children: ReactNode }) {
     events,
     stack,
     view: stack[stack.length - 1] ?? { name: "discover" },
-    open: (view) => setStack((s) => [...s, view]),
-    back: () => setStack((s) => (s.length > 1 ? s.slice(0, -1) : s)),
-    tab: (name) => setStack([{ name }]),
+    open: (view) => {
+      setStack((s) => [...s, view]);
+      void navigate({ to: pathForView(view, venues) as never });
+    },
+    back: () => {
+      if (typeof window !== "undefined" && window.history.length > 1) {
+        window.history.back();
+        return;
+      }
+      setStack((s) => (s.length > 1 ? s.slice(0, -1) : s));
+      void navigate({ to: "/" });
+    },
+    tab: (name) => {
+      setStack([{ name }]);
+      void navigate({ to: pathForView({ name }, venues) as never });
+    },
     banner,
     clearBanner: () => setBanner(null),
     flash: (text) => setBanner(text),
@@ -520,19 +583,71 @@ export function NightProvider({ children }: { children: ReactNode }) {
     notices: () => noticeRows.filter((n) => n.user_id === noticeUser),
     unread: noticeRows.filter((n) => n.user_id === noticeUser && !n.is_read).length,
     threads: () => {
-      const map = new Map<string, { venueId: string; customerId: string; last: string; at: string }>();
+      const map = new Map<string, { venueId: string; customerId: string; last: string; at: string; unread: number }>();
       const mine = members.filter((m) => m.user_id === staffActor).map((m) => m.venue_id);
+      const staffInbox = canStaff;
       for (const msg of messages) {
-        const visible =
-          viewAs === "staff" && canStaff ? mine.includes(msg.venue_id) : msg.customer_id === customerActor;
+        const visible = staffInbox ? mine.includes(msg.venue_id) || msg.customer_id === customerActor : msg.customer_id === customerActor;
         if (!visible) continue;
         const key = `${msg.venue_id}:${msg.customer_id}`;
         const prev = map.get(key);
+        const readAt = threadReads[key] ? Date.parse(threadReads[key]) : 0;
+        const incoming = staffInbox && mine.includes(msg.venue_id) ? msg.sender_role === "customer" : msg.sender_role === "venue";
+        const unreadAdd = incoming && Date.parse(msg.created_at) > readAt ? 1 : 0;
         if (!prev || Date.parse(msg.created_at) > Date.parse(prev.at)) {
-          map.set(key, { venueId: msg.venue_id, customerId: msg.customer_id, last: msg.body, at: msg.created_at });
+          map.set(key, {
+            venueId: msg.venue_id,
+            customerId: msg.customer_id,
+            last: msg.body,
+            at: msg.created_at,
+            unread: (prev?.unread ?? 0) + unreadAdd,
+          });
+        } else if (unreadAdd) {
+          map.set(key, { ...prev, unread: prev.unread + unreadAdd });
         }
       }
       return [...map.values()].sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
+    },
+    unreadThreads: (() => {
+      let n = 0;
+      const mine = members.filter((m) => m.user_id === staffActor).map((m) => m.venue_id);
+      const seen = new Map<string, number>();
+      for (const msg of messages) {
+        const staffInbox = canStaff;
+        const visible = staffInbox ? mine.includes(msg.venue_id) || msg.customer_id === customerActor : msg.customer_id === customerActor;
+        if (!visible) continue;
+        const key = `${msg.venue_id}:${msg.customer_id}`;
+        const readAt = threadReads[key] ? Date.parse(threadReads[key]) : 0;
+        const incoming = staffInbox && mine.includes(msg.venue_id) ? msg.sender_role === "customer" : msg.sender_role === "venue";
+        if (incoming && Date.parse(msg.created_at) > readAt) seen.set(key, (seen.get(key) ?? 0) + 1);
+      }
+      for (const count of seen.values()) n += count;
+      return n;
+    })(),
+    markThreadRead: async (venueId, customerId) => {
+      const key = `${venueId}:${customerId}`;
+      const at = new Date().toISOString();
+      setThreadReads((prev) => {
+        const next = { ...prev, [key]: at };
+        try {
+          localStorage.setItem(READ_KEY, JSON.stringify(next));
+        } catch {
+          /* ignore */
+        }
+        return next;
+      });
+      if (mode === "live" && live) await markThreadReadLive(live.userId, venueId, customerId);
+    },
+    canReview: (venueId) =>
+      bookings.some(
+        (b) => b.customer_id === customerActor && b.venue_id === venueId && (b.status === "seated" || b.status === "completed"),
+      ),
+    submitVenue: async (input) => {
+      if (mode !== "live" || !live) return { ok: false, code: "not_authenticated" };
+      const res = await submitVenueLive(input);
+      if (!res.ok) return { ok: false, code: res.code, message: res.message };
+      await reload();
+      return { ok: true };
     },
     messagesFor: (venueId, customerId) =>
       messages
@@ -623,7 +738,7 @@ export function NightProvider({ children }: { children: ReactNode }) {
       return code ? { ok: false, code } : { ok: true };
     },
     sendChat: async (venueId, customerId, body) => {
-      const asStaff = viewAs === "staff" && canStaff;
+      const asStaff = canStaff && customerId !== customerActor;
       if (mode === "live") {
         if (!live) return { ok: false, code: "not_authenticated" };
         const sb = await getSb();
@@ -666,14 +781,22 @@ export function NightProvider({ children }: { children: ReactNode }) {
       if (mode === "live") {
         if (!live) return { ok: false, code: "not_authenticated" };
         const sb = await getSb();
+        const visited = live.bookings.some(
+          (b) => b.customer_id === live.userId && b.venue_id === venueId && (b.status === "seated" || b.status === "completed"),
+        );
+        if (!visited) return { ok: false, code: "review_after_visit" };
         const { error } = await sb.from("venue_reviews").upsert(
           { venue_id: venueId, user_id: live.userId, rating, body },
           { onConflict: "venue_id,user_id" },
         );
-        if (error) return { ok: false, code: codeFrom(error), message: error.message };
+        if (error) return { ok: false, code: codeFrom(error) === "unknown" ? "review_after_visit" : codeFrom(error), message: error.message };
         await reload();
         return { ok: true };
       }
+      const visited = db.bookings.some(
+        (b) => b.customer_id === DEMO_CUSTOMER_ID && b.venue_id === venueId && (b.status === "seated" || b.status === "completed"),
+      );
+      if (!visited) return { ok: false, code: "review_after_visit" };
       setDemo((d) =>
         upsertReview(
           d,
@@ -721,8 +844,7 @@ export function NightProvider({ children }: { children: ReactNode }) {
       setDemoPersona("guest");
       if (side === "venue") {
         if (!isVenueAccount(res.snap.role, res.snap.members, res.snap.userId)) {
-          setViewAs("customer");
-          setStack([{ name: "discover" }]);
+          setViewAs("staff");
           return { ok: false, code: "no_venue_permission", message: "no_venue_permission" };
         }
         const ids =
@@ -737,9 +859,16 @@ export function NightProvider({ children }: { children: ReactNode }) {
       setStack([{ name: "discover" }]);
       return { ok: true };
     },
-    register: async (email, password) => {
-      const res = await signUpLive(email, password, customer.full_name, lang);
+    register: async (email, password, fullName, phone) => {
+      const name = (fullName ?? customer.full_name).trim();
+      const res = await signUpLive(email, password, name, lang);
       if (!res.ok) return { ok: false, code: res.code, message: res.message };
+      if (name || phone) {
+        const sb = await getSb();
+        await sb.from("profiles").update({ full_name: name || null, phone: phone?.trim() || null }).eq("id", res.snap.userId);
+        res.snap.fullName = name;
+        res.snap.phone = phone?.trim() || "";
+      }
       setLive(res.snap);
       setCatalog({
         venues: res.snap.venues,
@@ -765,6 +894,7 @@ export function NightProvider({ children }: { children: ReactNode }) {
       }
       setDemoPersona("customer");
       setViewAs("customer");
+      setCustomer(DEMO_CUSTOMER);
       setStack([{ name: "discover" }]);
     },
     setTableActive: async (tableId, isActive) => {

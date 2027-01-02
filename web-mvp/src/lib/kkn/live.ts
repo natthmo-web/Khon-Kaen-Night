@@ -29,6 +29,8 @@ export const ERROR_CODES = [
   "venue_not_available",
   "guest_count_exceeds_capacity",
   "venue_closed",
+  "hours_missing",
+  "hours_parse",
   "table_unavailable",
   "trial_expired",
   "booking_not_found",
@@ -41,10 +43,13 @@ export const ERROR_CODES = [
   "admin_reason_required",
   "venue_not_found",
   "user_not_found",
+  "venue_pending",
+  "review_after_visit",
 ] as const;
 
 export function codeFrom(error: { message?: string; details?: string; hint?: string } | null): string {
   const blob = `${error?.message ?? ""} ${error?.details ?? ""} ${error?.hint ?? ""}`;
+  if (blob.includes("cannot extract elements from a scalar") || blob.includes("hours_parse")) return "hours_parse";
   for (const code of ERROR_CODES) if (blob.includes(code)) return code;
   return "unknown";
 }
@@ -71,7 +76,7 @@ type VenueRow = {
   longitude: number | null;
   phone: string | null;
   cover_image_url: string | null;
-  status: string;
+  status: Venue["status"] | string;
   opening_hours: unknown;
   price_level: number | null;
   facilities: string[] | null;
@@ -89,8 +94,9 @@ type VenueRow = {
   vibe_en?: string | null;
 };
 
-function mapVenue(row: VenueRow): Venue | null {
-  if (row.status !== "approved") return null;
+function mapVenue(row: VenueRow, allowUnapproved = false): Venue | null {
+  const status = (row.status || "approved") as Venue["status"];
+  if (status !== "approved" && !allowUnapproved) return null;
   const price = row.price_level && row.price_level >= 1 && row.price_level <= 4 ? (row.price_level as 1 | 2 | 3 | 4) : 2;
   const lineId = row.line_id ?? "";
   return {
@@ -108,7 +114,7 @@ function mapVenue(row: VenueRow): Venue | null {
     longitude: row.longitude ?? 102.83,
     phone: row.phone ?? "",
     cover: coverFor(row.id, row.cover_image_url),
-    status: "approved",
+    status,
     opening_hours: normalizeHours(row.opening_hours),
     price_level: price,
     facilities: row.facilities ?? [],
@@ -181,7 +187,7 @@ async function loadPublicCatalog(): Promise<{ ok: true; catalog: PublicCatalog }
   if (firstError?.error) {
     return { ok: false, message: firstError.error.message, code: codeFrom(firstError.error) };
   }
-  const venues = ((venuesRes.data ?? []) as VenueRow[]).map(mapVenue).filter((v): v is Venue => Boolean(v));
+  const venues = ((venuesRes.data ?? []) as VenueRow[]).map((row) => mapVenue(row)).filter((v): v is Venue => Boolean(v));
   if (venues.length === 0) {
     return { ok: false, message: "empty_catalog", code: "unknown" };
   }
@@ -285,16 +291,23 @@ async function loadStaffCatalog(
   if (!admin && mine.length === 0 && role !== "venue_owner" && role !== "venue_staff") return catalog;
   const venueIds = admin ? catalog.venues.map((v) => v.id) : [...new Set(mine.map((m) => m.venue_id))];
   if (venueIds.length === 0) return catalog;
-  const [tablesRes, eventsRes] = await Promise.all([
+  const [tablesRes, eventsRes, venuesRes] = await Promise.all([
     sb.from("venue_tables").select("*").in("venue_id", venueIds),
     sb.from("events").select("id,venue_id,title_th,title_en,start_at,status,description_th,description_en").in("venue_id", venueIds),
+    sb.from("venues").select("*").in("id", venueIds),
   ]);
   const tablesById = new Map(catalog.tables.map((tb) => [tb.id, tb]));
   for (const tb of mapTables(tablesRes.data as VTable[] | null)) tablesById.set(tb.id, tb);
   const eventsById = new Map(catalog.events.map((ev) => [ev.id, ev]));
   for (const ev of (eventsRes.data ?? []) as NightEvent[]) eventsById.set(ev.id, ev);
+  const venuesById = new Map(catalog.venues.map((v) => [v.id, v]));
+  for (const row of (venuesRes.data ?? []) as VenueRow[]) {
+    const mapped = mapVenue(row, true);
+    if (mapped) venuesById.set(mapped.id, mapped);
+  }
   return {
     ...catalog,
+    venues: [...venuesById.values()],
     tables: [...tablesById.values()],
     events: [...eventsById.values()],
   };
@@ -358,6 +371,129 @@ export async function signUpLive(email: string, password: string, fullName: stri
 export async function signOutLive() {
   const sb = await getSb();
   await sb.auth.signOut();
+}
+
+export async function submitVenueLive(input: {
+  nameTh: string;
+  nameEn: string;
+  category: Venue["category"];
+  hours: Record<string, string>;
+  lineId: string;
+  facebookUrl: string;
+  coverUrl: string;
+  phone: string;
+  district: string;
+  address: string;
+}) {
+  const sb = await getSb();
+  const { data, error } = await sb.rpc("submit_venue_application", {
+    p_name_th: input.nameTh,
+    p_name_en: input.nameEn,
+    p_category: input.category,
+    p_opening_hours: input.hours,
+    p_line_id: input.lineId,
+    p_facebook_url: input.facebookUrl,
+    p_cover_image_url: input.coverUrl,
+    p_phone: input.phone,
+    p_district: input.district,
+    p_address: input.address,
+  });
+  if (error) {
+    const missing = /submit_venue_application|schema cache|could not find/i.test(error.message);
+    if (!missing) return { ok: false as const, message: error.message, code: codeFrom(error) };
+    const { data: session } = await sb.auth.getSession();
+    const uid = session.session?.user.id;
+    if (!uid) return { ok: false as const, message: "not_authenticated", code: "not_authenticated" };
+    const slugBase = (input.nameEn || input.nameTh || "venue").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "venue";
+    const { error: insertError } = await sb.from("venues").insert({
+      name_th: input.nameTh || null,
+      name_en: input.nameEn || null,
+      slug: `${slugBase}-${crypto.randomUUID().slice(0, 6)}`,
+      category: input.category,
+      opening_hours: input.hours,
+      line_id: input.lineId || null,
+      facebook_url: input.facebookUrl || null,
+      cover_image_url: input.coverUrl || null,
+      phone: input.phone || null,
+      district: input.district || null,
+      address: input.address || null,
+      status: "pending_review",
+      created_by: uid,
+    });
+    if (insertError) return { ok: false as const, message: insertError.message, code: codeFrom(insertError) };
+    return { ok: true as const };
+  }
+  void data;
+  return { ok: true as const };
+}
+
+export type AdminVenueRow = {
+  id: string;
+  name_th: string | null;
+  name_en: string | null;
+  slug: string;
+  status: string;
+  plan: string | null;
+  trial_ends_at: string | null;
+  is_sponsored: boolean | null;
+  sponsored_rank: number | null;
+  created_by: string | null;
+};
+
+export async function fetchAdminVenues(): Promise<AdminVenueRow[] | null> {
+  try {
+    const sb = await getSb();
+    const { data, error } = await sb
+      .from("venues")
+      .select("id,name_th,name_en,slug,status,plan,trial_ends_at,is_sponsored,sponsored_rank,created_by")
+      .order("created_at", { ascending: false });
+    if (error) return null;
+    return (data ?? []) as AdminVenueRow[];
+  } catch {
+    return null;
+  }
+}
+
+export async function adminSetVenueStatus(venueId: string, status: "approved" | "rejected" | "suspended", reason: string) {
+  const sb = await getSb();
+  const { error } = await sb.rpc("admin_set_venue_status", { p_venue_id: venueId, p_status: status, p_reason: reason || null });
+  if (error) return { ok: false as const, message: error.message, code: codeFrom(error) };
+  return { ok: true as const };
+}
+
+export async function adminSetSponsored(venueId: string, sponsored: boolean, rank: number | null) {
+  const sb = await getSb();
+  const { error } = await sb.rpc("admin_set_venue_sponsored", {
+    p_venue_id: venueId,
+    p_sponsored: sponsored,
+    p_rank: rank,
+  });
+  if (error) return { ok: false as const, message: error.message, code: codeFrom(error) };
+  return { ok: true as const };
+}
+
+export async function fetchThreadReadsLive(userId: string): Promise<{ venue_id: string; customer_id: string; last_read_at: string }[] | null> {
+  try {
+    const sb = await getSb();
+    const { data, error } = await sb.from("venue_thread_reads").select("venue_id,customer_id,last_read_at").eq("user_id", userId);
+    if (error) return null;
+    return (data ?? []) as { venue_id: string; customer_id: string; last_read_at: string }[];
+  } catch {
+    return null;
+  }
+}
+
+export async function markThreadReadLive(userId: string, venueId: string, customerId: string): Promise<boolean> {
+  try {
+    const sb = await getSb();
+    const { error } = await sb.from("venue_thread_reads").upsert(
+      { user_id: userId, venue_id: venueId, customer_id: customerId, last_read_at: new Date().toISOString() },
+      { onConflict: "user_id,venue_id,customer_id" },
+    );
+    return !error;
+  } catch {
+    return false;
+  }
 }
 
 export async function fetchWatchesLive(userId: string): Promise<string[] | null> {

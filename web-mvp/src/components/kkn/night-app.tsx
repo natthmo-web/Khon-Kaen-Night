@@ -25,9 +25,10 @@ import { FloorPlan } from "@/components/kkn/floor-plan";
 import { useNight, type View } from "@/components/kkn/provider";
 import type { CopyKey } from "@/lib/kkn/i18n";
 import { t, translateKey } from "@/lib/kkn/i18n";
-import { addDaysYmd, atBkk, bkkYmd, defaultNight, formatClock, formatDay, formatWhen, hoursLabel, START_SLOTS } from "@/lib/kkn/time";
+import { addDaysYmd, atBkk, bkkYmd, defaultNight, formatClock, formatDay, formatWhen, hoursLabel, hoursMissing, START_SLOTS } from "@/lib/kkn/time";
 import { venueIsOpen } from "@/lib/kkn/engine";
 import { bookingChatSummary, lineChatUrl, messengerChatUrl } from "@/lib/kkn/chat";
+import { venueShareUrl } from "@/lib/kkn/paths";
 import { inviteText, lineShareUrl, shareNight } from "@/lib/kkn/share";
 import { crowdKey, dressOf, factsOf, formatKm, haversineKm, vibeOf } from "@/lib/kkn/venue-facts";
 import type { Booking, BookingStatus, Venue } from "@/lib/kkn/types";
@@ -87,9 +88,6 @@ export function NightApp() {
 
 function Frame() {
   const n = useNight();
-  useEffect(() => {
-    if (n.viewAs !== "customer") n.setViewAs("customer");
-  }, [n.viewAs, n.setViewAs]);
   return (
     <div className="bg-bg text-fg lg:grid lg:min-h-dvh lg:grid-cols-[minmax(0,1fr)_440px_minmax(0,1fr)]">
       <aside className="hidden h-dvh flex-col justify-between px-12 py-14 lg:flex">
@@ -188,7 +186,7 @@ function Phone() {
       <nav className="glass-bar absolute inset-x-3 bottom-[max(0.55rem,env(safe-area-inset-bottom))] z-30 grid grid-cols-5 rounded-full px-1.5 py-1">
         <NavButton id="discover" label={t(n.lang, "navTonight")} icon={<Sparkles className="size-[22px]" strokeWidth={2} />} />
         <NavButton id="bookings" label={t(n.lang, "navBooks")} icon={<Clock className="size-[22px]" strokeWidth={2} />} />
-        <NavButton id="inbox" label={t(n.lang, "navChat")} icon={<MessageSquare className="size-[22px]" strokeWidth={2} />} />
+        <NavButton id="inbox" label={t(n.lang, "navChat")} icon={<MessageSquare className="size-[22px]" strokeWidth={2} />} badge={n.unreadThreads} />
         <NavButton id="alerts" label={t(n.lang, "navAlerts")} icon={<Bell className="size-[22px]" strokeWidth={2} />} badge={n.unread} />
         <NavButton id="profile" label={t(n.lang, "navMe")} icon={<UserRound className="size-[22px]" strokeWidth={2} />} />
       </nav>
@@ -302,6 +300,7 @@ function DiscoverScreen() {
   const [q, setQ] = useState("");
   const [cat, setCat] = useState<string>("all");
   const [savedOnly, setSavedOnly] = useState(false);
+  const [mood, setMood] = useState("");
   const [here, setHere] = useState<{ lat: number; lng: number } | null>(null);
   const [geoErr, setGeoErr] = useState(false);
 
@@ -309,14 +308,17 @@ function DiscoverScreen() {
     const rows = n.venues.filter((v) => {
       if (cat !== "all" && v.category !== cat) return false;
       if (savedOnly && !n.isFav(v.id)) return false;
-      const hay = `${v.name_th} ${v.name_en} ${v.district} ${v.address}`.toLowerCase();
-      return hay.includes(q.trim().toLowerCase());
+      const vibe = `${vibeOf(v, "th")} ${vibeOf(v, "en")} ${v.vibe_th ?? ""} ${v.vibe_en ?? ""} ${v.description_th} ${v.description_en} ${v.category}`;
+      const hay = `${v.name_th} ${v.name_en} ${v.district} ${v.address} ${vibe}`.toLowerCase();
+      if (q.trim() && !hay.includes(q.trim().toLowerCase())) return false;
+      if (mood && !vibe.toLowerCase().includes(mood.toLowerCase())) return false;
+      return true;
     });
     if (!here) return rows;
     return [...rows].sort(
       (a, b) => haversineKm(here.lat, here.lng, a.latitude, a.longitude) - haversineKm(here.lat, here.lng, b.latitude, b.longitude),
     );
-  }, [n, cat, savedOnly, q, here]);
+  }, [n, cat, savedOnly, q, here, mood]);
 
   const sponsored = [...n.venues]
     .filter((v) => v.is_sponsored)
@@ -474,6 +476,18 @@ function DiscoverScreen() {
         </button>
       </div>
       {geoErr ? <p className="mt-2 text-xs text-warn">{t(n.lang, "noGeo")}</p> : null}
+      <div className="mt-3 flex flex-wrap gap-2">
+        {["", "แจ๊ส", "jazz", "สด", "live", "ชิล", "วิว"].map((chip) => (
+          <button
+            key={chip || "all"}
+            type="button"
+            onClick={() => setMood(chip)}
+            className={cn("h-9 rounded-full px-3 text-xs", mood === chip ? "glow-cta" : "glass-card")}
+          >
+            {chip ? chip : t(n.lang, "moodAll")}
+          </button>
+        ))}
+      </div>
 
       <div className="mt-5 grid gap-4">
         {list.length === 0 ? <p className="text-sm text-muted">{t(n.lang, "emptyVenues")}</p> : null}
@@ -501,7 +515,9 @@ function VenueCard({ venue, here }: { venue: Venue; here: { lat: number; lng: nu
             {venue.is_sponsored ? (
               <span className="rounded-full bg-black/45 px-2 py-1 text-[11px] text-champagne">{t(n.lang, "sponsoredBadge")}</span>
             ) : null}
-            {open === null ? null : (
+            {hoursMissing(venue.opening_hours) ? (
+              <span className="rounded-full bg-warn/20 px-2 py-1 text-[11px] text-warn">{t(n.lang, "hoursMissing")}</span>
+            ) : open === null ? null : (
               <span className={cn("rounded-full px-2 py-1 text-[11px]", open ? "bg-ok/20 text-ok" : "bg-bad/20 text-bad")}>
                 {open ? t(n.lang, "open") : t(n.lang, "closed")}
               </span>
@@ -558,6 +574,10 @@ function VenueScreen({ id }: { id: string }) {
   const [tableId, setTableId] = useState<string | null>(null);
   const [name, setName] = useState(n.mode === "live" ? n.contact.full_name : n.customer.full_name);
   const [phone, setPhone] = useState(n.mode === "live" ? n.contact.phone : n.customer.phone);
+  useEffect(() => {
+    setName(n.mode === "live" ? n.contact.full_name : n.customer.full_name);
+    setPhone(n.mode === "live" ? n.contact.phone : n.customer.phone);
+  }, [n.contact.full_name, n.contact.phone, n.customer.full_name, n.customer.phone, n.mode]);
   const [note, setNote] = useState("");
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -603,10 +623,19 @@ function VenueScreen({ id }: { id: string }) {
   }, [id]);
 
   async function submit() {
+    if (!venue) return;
     if (n.mode === "live" && !n.signedIn) {
       setErr(t(n.lang, "err.not_authenticated"));
       n.tab("profile");
       n.flash(t(n.lang, "signInToBook"));
+      return;
+    }
+    if (hoursMissing(venue.opening_hours)) {
+      setErr(t(n.lang, "err.hours_missing"));
+      return;
+    }
+    if (!name.trim() || !phone.trim()) {
+      setErr(t(n.lang, "needContact"));
       return;
     }
     if (!picked) {
@@ -634,7 +663,7 @@ function VenueScreen({ id }: { id: string }) {
   }
 
   return (
-    <div className="pb-[calc(9.5rem+env(safe-area-inset-bottom))]">
+    <div className="pb-[calc(12.5rem+env(safe-area-inset-bottom))]">
       <div className="relative">
         <button type="button" className="block w-full" onClick={() => setStory(true)} aria-label={t(n.lang, "story")}>
           <img src={venue.cover} alt="" className="h-64 w-full object-cover" />
@@ -677,7 +706,7 @@ function VenueScreen({ id }: { id: string }) {
         <p className="mt-3 text-sm leading-relaxed text-muted">{n.blurbOf(venue)}</p>
         <p className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-faint">
           <span>{venue.district}</span>
-          <span className="tabular-nums">{hoursLabel(venue.opening_hours, ymd)}</span>
+          <span className="tabular-nums">{hoursMissing(venue.opening_hours) ? t(n.lang, "hoursMissing") : hoursLabel(venue.opening_hours, ymd)}</span>
           <span className="text-champagne">{"฿".repeat(venue.price_level)}</span>
           {venue.plan === "trial" ? <span className="text-warn">{t(n.lang, "trial")}</span> : null}
           {venue.plan === "expired" ? <span className="text-bad">{t(n.lang, "trialOff")}</span> : null}
@@ -742,8 +771,7 @@ function VenueScreen({ id }: { id: string }) {
                 n.tab("profile");
                 return;
               }
-              if (n.viewAs === "staff") n.tab("inbox");
-              else n.open({ name: "thread", venueId: venue.id, customerId: n.selfId });
+              n.open({ name: "thread", venueId: venue.id, customerId: n.selfId });
             }}
           >
             {t(n.lang, "chat")}
@@ -864,34 +892,46 @@ function VenueScreen({ id }: { id: string }) {
             </li>
           ))}
         </ul>
-        <div className="mt-3 grid gap-3">
-          <div className="flex gap-1">
-            {[1, 2, 3, 4, 5].map((s) => (
-              <button key={s} type="button" className="glass-btn h-11 w-11 rounded-full" onClick={() => setStars(s)} aria-label={`${s}`}>
-                <Star className={cn("mx-auto size-5", s <= stars ? "fill-champagne text-champagne" : "text-white/70")} strokeWidth={2} />
-              </button>
-            ))}
+        {n.canReview(venue.id) ? (
+          <div className="mt-3 grid gap-3">
+            <div className="flex gap-1">
+              {[1, 2, 3, 4, 5].map((s) => (
+                <button key={s} type="button" className="glass-btn h-11 w-11 rounded-full" onClick={() => setStars(s)} aria-label={`${s}`}>
+                  <Star className={cn("mx-auto size-5", s <= stars ? "fill-champagne text-champagne" : "text-white/70")} strokeWidth={2} />
+                </button>
+              ))}
+            </div>
+            <TextArea label={t(n.lang, "rate")} placeholder={t(n.lang, "reviewPh")} value={review} onChange={(e) => setReview(e.target.value)} />
+            <Button
+              variant="quiet"
+              onClick={() => {
+                void n.saveReview(venue.id, stars, review).then((res) => {
+                  if (!res.ok) {
+                    setErr(knownErr(n.lang, res.code, res.message));
+                    return;
+                  }
+                  setReview("");
+                  n.flash(t(n.lang, "saved"));
+                });
+              }}
+            >
+              {t(n.lang, "saveReview")}
+            </Button>
           </div>
-          <TextArea label={t(n.lang, "rate")} placeholder={t(n.lang, "reviewPh")} value={review} onChange={(e) => setReview(e.target.value)} />
-          <Button
-            variant="quiet"
-            onClick={() => {
-              void n.saveReview(venue.id, stars, review);
-              setReview("");
-              n.flash(t(n.lang, "saved"));
-            }}
-          >
-            {t(n.lang, "saveReview")}
-          </Button>
-        </div>
+        ) : (
+          <p className="mt-3 text-xs text-faint">{t(n.lang, "reviewNeedVisit")}</p>
+        )}
+        {hoursMissing(venue.opening_hours) ? <p className="mt-3 text-sm text-warn">{t(n.lang, "hoursMissingHint")}</p> : null}
       </div>
       <div className="glass-cta sticky bottom-[calc(4.85rem+env(safe-area-inset-bottom))] z-20 px-4 py-3">
-        <Button size="full" disabled={busy} onClick={() => void submit()}>
-          {n.mode === "live" && !n.signedIn
-            ? t(n.lang, "signInToBook")
-            : picked
-              ? `${t(n.lang, "bookThis")} · ${picked.name}`
-              : t(n.lang, "needTable")}
+        <Button size="full" disabled={busy || hoursMissing(venue.opening_hours)} onClick={() => void submit()}>
+          {hoursMissing(venue.opening_hours)
+            ? t(n.lang, "notBookable")
+            : n.mode === "live" && !n.signedIn
+              ? t(n.lang, "signInToBook")
+              : picked
+                ? `${t(n.lang, "bookThis")} · ${picked.name}`
+                : t(n.lang, "needTable")}
         </Button>
       </div>
     </div>
@@ -918,6 +958,8 @@ function knownErr(lang: "th" | "en", code: string, message?: string): string {
     "err.venue_not_available",
     "err.guest_count_exceeds_capacity",
     "err.venue_closed",
+    "err.hours_missing",
+    "err.hours_parse",
     "err.table_unavailable",
     "err.trial_expired",
     "err.booking_not_found",
@@ -928,13 +970,16 @@ function knownErr(lang: "th" | "en", code: string, message?: string): string {
     "err.booking_expired",
     "err.rejection_reason_required",
     "err.invalid_message",
+    "err.venue_pending",
+    "err.review_after_visit",
     "err.unknown",
   ];
   if (code === "confirm_email") {
     return lang === "th" ? "ต้องยืนยันอีเมลก่อนเข้าใช้งาน" : "Confirm the email before signing in";
   }
-  if (known.includes(key)) return t(lang, key);
-  return message || t(lang, "err.unknown");
+  if (code !== "unknown" && known.includes(key)) return t(lang, key);
+  if (message && message !== "unknown") return message;
+  return t(lang, "err.unknown");
 }
 
 function remainLabel(iso: string, now: Date): string {
@@ -1094,9 +1139,15 @@ function InboxScreen() {
                 className="glass-card w-full rounded-2xl p-4 text-left"
                 onClick={() => n.open({ name: "thread", venueId: th.venueId, customerId: th.customerId })}
               >
-                <p className="text-sm font-medium">{venue ? n.nameOf(venue) : th.venueId}</p>
+                <p className="text-sm font-medium">
+                  {venue ? n.nameOf(venue) : th.venueId}
+                  {n.canStaff && th.customerId !== n.selfId ? ` · ${th.customerId.slice(0, 8)}` : ""}
+                </p>
                 <p className="mt-1 truncate text-sm text-muted">{th.last}</p>
-                <p className="mt-2 text-xs text-faint tabular-nums">{formatWhen(th.at, n.lang)}</p>
+                <p className="mt-2 text-xs text-faint tabular-nums">
+                  {formatWhen(th.at, n.lang)}
+                  {th.unread ? ` · ${t(n.lang, "unread")} ${th.unread}` : ""}
+                </p>
               </button>
             </li>
           );
@@ -1112,6 +1163,10 @@ function ThreadScreen({ venueId, customerId }: { venueId: string; customerId: st
   const msgs = n.messagesFor(venueId, customerId);
   const [body, setBody] = useState("");
   const [err, setErr] = useState<string | null>(null);
+
+  useEffect(() => {
+    void n.markThreadRead(venueId, customerId);
+  }, [venueId, customerId]);
 
   async function send() {
     const res = await n.sendChat(venueId, customerId, body);
@@ -1132,7 +1187,7 @@ function ThreadScreen({ venueId, customerId }: { venueId: string; customerId: st
       <div className="min-h-0 flex-1 space-y-2 overflow-y-auto px-4 py-4">
         {msgs.length === 0 ? <p className="text-sm text-muted">{t(n.lang, "emptyChat")}</p> : null}
         {msgs.map((m) => {
-          const mine = n.viewAs === "staff" ? m.sender_role === "venue" : m.sender_role === "customer";
+          const mine = n.canStaff && customerId !== n.selfId ? m.sender_role === "venue" : m.sender_role === "customer";
           return (
             <div key={m.id} className={cn("flex", mine ? "justify-end" : "justify-start")}>
               <div className={cn("max-w-[80%] rounded-2xl px-3 py-2 text-sm", mine ? "glow-cta" : "glass-card text-fg")}>
@@ -1259,7 +1314,12 @@ function ProfileScreen() {
       <div className="grid gap-3">
         <h3 className="text-sm font-medium text-muted">{t(n.lang, "connect")}</h3>
         <p className="text-sm leading-relaxed text-muted">{t(n.lang, "connectBody")}</p>
-        {n.signedIn ? (
+        {n.liveRole === "admin" ? (
+          <Link to="/admin" className="glass-card flex h-11 items-center justify-center rounded-2xl text-sm font-medium text-fg">
+            {t(n.lang, "adminTitle")}
+          </Link>
+        ) : null}
+      {n.signedIn ? (
           <Button variant="line" onClick={() => void n.disconnect()}>
             {t(n.lang, "signOut")}
           </Button>
@@ -1311,29 +1371,48 @@ function ChatHandoff({
     startsAt,
     tableName,
     guests,
-    customerName,
+    customerName: customerName.trim() || n.contact.full_name,
   });
+  const line = lineChatUrl(venue, text);
+  const facebook = messengerChatUrl(venue, text);
   return (
     <div className="mt-3 grid gap-2">
       <p className="text-xs text-faint">{t(n.lang, "chatHandoffHint")}</p>
       <div className="grid grid-cols-2 gap-2">
-        <a
-          className="flex h-11 items-center justify-center rounded-full bg-[#06c755] text-sm font-medium text-white"
-          href={lineChatUrl(venue, text)}
-          target="_blank"
-          rel="noreferrer"
-        >
-          {t(n.lang, "sendLine")}
-        </a>
-        <a
-          className="flex h-11 items-center justify-center rounded-full bg-[#1877f2] text-sm font-medium text-white"
-          href={messengerChatUrl(venue, text)}
-          target="_blank"
-          rel="noreferrer"
-        >
-          {t(n.lang, "sendFacebook")}
-        </a>
+        {line ? (
+          <a
+            className="flex h-11 items-center justify-center rounded-full bg-[#06c755] text-sm font-medium text-white"
+            href={line}
+            target="_blank"
+            rel="noreferrer"
+          >
+            {t(n.lang, "sendLine")}
+          </a>
+        ) : (
+          <p className="flex h-11 items-center justify-center rounded-full bg-white/6 text-xs text-muted">{t(n.lang, "lineMissing")}</p>
+        )}
+        {facebook ? (
+          <a
+            className="flex h-11 items-center justify-center rounded-full bg-[#1877f2] text-sm font-medium text-white"
+            href={facebook}
+            target="_blank"
+            rel="noreferrer"
+          >
+            {t(n.lang, "sendFacebook")}
+          </a>
+        ) : (
+          <p className="flex h-11 items-center justify-center rounded-full bg-white/6 text-xs text-muted">{t(n.lang, "facebookMissing")}</p>
+        )}
       </div>
+      <button
+        type="button"
+        className="glass-btn h-11 rounded-full text-sm text-white"
+        onClick={() => {
+          void navigator.clipboard.writeText(venueShareUrl(venue)).then(() => n.flash(t(n.lang, "shareCopied")));
+        }}
+      >
+        {t(n.lang, "shareVenue")}
+      </button>
     </div>
   );
 }

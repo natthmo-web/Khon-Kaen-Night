@@ -10,14 +10,43 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as AdminRouteImport } from './routes/admin'
+import { Route as AlertsRouteImport } from './routes/alerts'
+import { Route as BookingsRouteImport } from './routes/bookings'
+import { Route as ChatRouteImport } from './routes/chat'
 import { Route as LoginRouteImport } from './routes/login'
+import { Route as ProfileRouteImport } from './routes/profile'
 import { Route as VenueRouteImport } from './routes/venue'
+import { Route as ChatIndexRouteImport } from './routes/chat.index'
+import { Route as ChatVenueIdRouteImport } from './routes/chat.$venueId'
+import { Route as VSlugRouteImport } from './routes/v.$slug'
 import { Route as VenueIndexRouteImport } from './routes/venue.index'
 import { Route as VenueLoginRouteImport } from './routes/venue.login'
+import { Route as VenueOnboardRouteImport } from './routes/venue.onboard'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AdminRoute = AdminRouteImport.update({
+  id: '/admin',
+  path: '/admin',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AlertsRoute = AlertsRouteImport.update({
+  id: '/alerts',
+  path: '/alerts',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const BookingsRoute = BookingsRouteImport.update({
+  id: '/bookings',
+  path: '/bookings',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ChatRoute = ChatRouteImport.update({
+  id: '/chat',
+  path: '/chat',
   getParentRoute: () => rootRouteImport,
 } as any)
 const LoginRoute = LoginRouteImport.update({
@@ -25,9 +54,29 @@ const LoginRoute = LoginRouteImport.update({
   path: '/login',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ProfileRoute = ProfileRouteImport.update({
+  id: '/profile',
+  path: '/profile',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const VenueRoute = VenueRouteImport.update({
   id: '/venue',
   path: '/venue',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ChatIndexRoute = ChatIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => ChatRoute,
+} as any)
+const ChatVenueIdRoute = ChatVenueIdRouteImport.update({
+  id: '/$venueId',
+  path: '/$venueId',
+  getParentRoute: () => ChatRoute,
+} as any)
+const VSlugRoute = VSlugRouteImport.update({
+  id: '/v/$slug',
+  path: '/v/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
 const VenueIndexRoute = VenueIndexRouteImport.update({
@@ -40,40 +89,118 @@ const VenueLoginRoute = VenueLoginRouteImport.update({
   path: '/login',
   getParentRoute: () => VenueRoute,
 } as any)
+const VenueOnboardRoute = VenueOnboardRouteImport.update({
+  id: '/onboard',
+  path: '/onboard',
+  getParentRoute: () => VenueRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/admin': typeof AdminRoute
+  '/alerts': typeof AlertsRoute
+  '/bookings': typeof BookingsRoute
+  '/chat': typeof ChatRouteWithChildren
   '/login': typeof LoginRoute
+  '/profile': typeof ProfileRoute
   '/venue': typeof VenueRouteWithChildren
+  '/chat/$venueId': typeof ChatVenueIdRoute
+  '/v/$slug': typeof VSlugRoute
   '/venue/login': typeof VenueLoginRoute
+  '/venue/onboard': typeof VenueOnboardRoute
+  '/chat/': typeof ChatIndexRoute
   '/venue/': typeof VenueIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/admin': typeof AdminRoute
+  '/alerts': typeof AlertsRoute
+  '/bookings': typeof BookingsRoute
   '/login': typeof LoginRoute
+  '/profile': typeof ProfileRoute
+  '/chat/$venueId': typeof ChatVenueIdRoute
+  '/v/$slug': typeof VSlugRoute
   '/venue/login': typeof VenueLoginRoute
+  '/venue/onboard': typeof VenueOnboardRoute
+  '/chat': typeof ChatIndexRoute
   '/venue': typeof VenueIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/admin': typeof AdminRoute
+  '/alerts': typeof AlertsRoute
+  '/bookings': typeof BookingsRoute
+  '/chat': typeof ChatRouteWithChildren
   '/login': typeof LoginRoute
+  '/profile': typeof ProfileRoute
   '/venue': typeof VenueRouteWithChildren
+  '/chat/$venueId': typeof ChatVenueIdRoute
+  '/v/$slug': typeof VSlugRoute
   '/venue/login': typeof VenueLoginRoute
+  '/venue/onboard': typeof VenueOnboardRoute
+  '/chat/': typeof ChatIndexRoute
   '/venue/': typeof VenueIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/login' | '/venue' | '/venue/login' | '/venue/'
+  fullPaths:
+    | '/'
+    | '/admin'
+    | '/alerts'
+    | '/bookings'
+    | '/chat'
+    | '/login'
+    | '/profile'
+    | '/venue'
+    | '/chat/$venueId'
+    | '/v/$slug'
+    | '/venue/login'
+    | '/venue/onboard'
+    | '/chat/'
+    | '/venue/'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/login' | '/venue/login' | '/venue'
-  id: '__root__' | '/' | '/login' | '/venue' | '/venue/login' | '/venue/'
+  to:
+    | '/'
+    | '/admin'
+    | '/alerts'
+    | '/bookings'
+    | '/login'
+    | '/profile'
+    | '/chat/$venueId'
+    | '/v/$slug'
+    | '/venue/login'
+    | '/venue/onboard'
+    | '/chat'
+    | '/venue'
+  id:
+    | '__root__'
+    | '/'
+    | '/admin'
+    | '/alerts'
+    | '/bookings'
+    | '/chat'
+    | '/login'
+    | '/profile'
+    | '/venue'
+    | '/chat/$venueId'
+    | '/v/$slug'
+    | '/venue/login'
+    | '/venue/onboard'
+    | '/chat/'
+    | '/venue/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  AdminRoute: typeof AdminRoute
+  AlertsRoute: typeof AlertsRoute
+  BookingsRoute: typeof BookingsRoute
+  ChatRoute: typeof ChatRouteWithChildren
   LoginRoute: typeof LoginRoute
+  ProfileRoute: typeof ProfileRoute
   VenueRoute: typeof VenueRouteWithChildren
+  VSlugRoute: typeof VSlugRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -85,6 +212,34 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/admin': {
+      id: '/admin'
+      path: '/admin'
+      fullPath: '/admin'
+      preLoaderRoute: typeof AdminRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/alerts': {
+      id: '/alerts'
+      path: '/alerts'
+      fullPath: '/alerts'
+      preLoaderRoute: typeof AlertsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/bookings': {
+      id: '/bookings'
+      path: '/bookings'
+      fullPath: '/bookings'
+      preLoaderRoute: typeof BookingsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/chat': {
+      id: '/chat'
+      path: '/chat'
+      fullPath: '/chat'
+      preLoaderRoute: typeof ChatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/login': {
       id: '/login'
       path: '/login'
@@ -92,11 +247,39 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LoginRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/profile': {
+      id: '/profile'
+      path: '/profile'
+      fullPath: '/profile'
+      preLoaderRoute: typeof ProfileRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/venue': {
       id: '/venue'
       path: '/venue'
       fullPath: '/venue'
       preLoaderRoute: typeof VenueRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/chat/': {
+      id: '/chat/'
+      path: '/'
+      fullPath: '/chat/'
+      preLoaderRoute: typeof ChatIndexRouteImport
+      parentRoute: typeof ChatRoute
+    }
+    '/chat/$venueId': {
+      id: '/chat/$venueId'
+      path: '/$venueId'
+      fullPath: '/chat/$venueId'
+      preLoaderRoute: typeof ChatVenueIdRouteImport
+      parentRoute: typeof ChatRoute
+    }
+    '/v/$slug': {
+      id: '/v/$slug'
+      path: '/v/$slug'
+      fullPath: '/v/$slug'
+      preLoaderRoute: typeof VSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/venue/': {
@@ -113,16 +296,37 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof VenueLoginRouteImport
       parentRoute: typeof VenueRoute
     }
+    '/venue/onboard': {
+      id: '/venue/onboard'
+      path: '/onboard'
+      fullPath: '/venue/onboard'
+      preLoaderRoute: typeof VenueOnboardRouteImport
+      parentRoute: typeof VenueRoute
+    }
   }
 }
 
+interface ChatRouteChildren {
+  ChatVenueIdRoute: typeof ChatVenueIdRoute
+  ChatIndexRoute: typeof ChatIndexRoute
+}
+
+const ChatRouteChildren: ChatRouteChildren = {
+  ChatVenueIdRoute: ChatVenueIdRoute,
+  ChatIndexRoute: ChatIndexRoute,
+}
+
+const ChatRouteWithChildren = ChatRoute._addFileChildren(ChatRouteChildren)
+
 interface VenueRouteChildren {
   VenueLoginRoute: typeof VenueLoginRoute
+  VenueOnboardRoute: typeof VenueOnboardRoute
   VenueIndexRoute: typeof VenueIndexRoute
 }
 
 const VenueRouteChildren: VenueRouteChildren = {
   VenueLoginRoute: VenueLoginRoute,
+  VenueOnboardRoute: VenueOnboardRoute,
   VenueIndexRoute: VenueIndexRoute,
 }
 
@@ -130,8 +334,14 @@ const VenueRouteWithChildren = VenueRoute._addFileChildren(VenueRouteChildren)
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  AdminRoute: AdminRoute,
+  AlertsRoute: AlertsRoute,
+  BookingsRoute: BookingsRoute,
+  ChatRoute: ChatRouteWithChildren,
   LoginRoute: LoginRoute,
+  ProfileRoute: ProfileRoute,
   VenueRoute: VenueRouteWithChildren,
+  VSlugRoute: VSlugRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

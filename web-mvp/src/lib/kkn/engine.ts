@@ -1,4 +1,4 @@
-import { bkkYmd, normalizeHours, weekdayKey } from "./time";
+import { bkkYmd, hoursMissing, normalizeHours, weekdayKey } from "./time";
 import type { Booking, BookingStatus, ChatMsg, DemoDB, Hours, Member, Notice, Review, Venue, VTable } from "./types";
 
 export const HOLD_MINUTES = 60;
@@ -21,7 +21,7 @@ function fail(code: string): Fail {
 
 export function venueIsOpen(hours: Hours | null | undefined, start: Date, end: Date): boolean {
   const normalized = normalizeHours(hours);
-  if (!hours || Object.keys(normalized).length === 0) return true;
+  if (hoursMissing(normalized)) return false;
   const vS = start.getTime();
   const vE = end.getTime();
   if (!(vE > vS)) return false;
@@ -54,7 +54,7 @@ function notice(userId: string, type: string, bookingId: string | null, now: Dat
 }
 
 function blocks(b: Booking, now: Date): boolean {
-  if (b.status === "confirmed") return true;
+  if (b.status === "confirmed" || b.status === "seated") return true;
   if (b.status === "pending" && b.hold_expires_at && new Date(b.hold_expires_at).getTime() > now.getTime()) {
     return true;
   }
@@ -113,6 +113,7 @@ export function requestBooking(
   const venue = venues.find((v) => v.id === table.venue_id && v.status === "approved");
   if (!venue) return fail("venue_not_available");
   if (input.guestCount < 1 || input.guestCount > table.capacity) return fail("guest_count_exceeds_capacity");
+  if (hoursMissing(venue.opening_hours)) return fail("hours_missing");
   if (!venueIsOpen(venue.opening_hours, input.startsAt, input.endsAt)) return fail("venue_closed");
   let plan = venue.plan;
   if (plan === "trial" && venue.trial_ends_at && new Date(venue.trial_ends_at).getTime() <= now.getTime()) {
@@ -146,6 +147,7 @@ export function requestBooking(
     created_at: now.toISOString(),
   };
   const notices = [...expired.notices];
+  notices.unshift(notice(input.actorId, "booking_request_sent", booking.id, now));
   for (const m of members.filter((m) => m.venue_id === venue.id)) {
     notices.unshift(notice(m.user_id, "booking_requested", booking.id, now));
   }
@@ -188,7 +190,9 @@ export function updateBookingStatus(
   if (!isMember(members, current.venue_id, actorId)) return fail("forbidden");
   const okMove =
     (current.status === "pending" && (nextStatus === "confirmed" || nextStatus === "rejected")) ||
-    (current.status === "confirmed" && (nextStatus === "completed" || nextStatus === "cancelled"));
+    (current.status === "confirmed" &&
+      (nextStatus === "seated" || nextStatus === "no_show" || nextStatus === "completed" || nextStatus === "cancelled")) ||
+    (current.status === "seated" && (nextStatus === "completed" || nextStatus === "cancelled"));
   if (!okMove) return fail("invalid_status_transition");
   if (current.status === "pending" && current.hold_expires_at && Date.parse(current.hold_expires_at) <= now.getTime()) {
     return fail("booking_expired");
@@ -249,7 +253,15 @@ export function sendMessage(
     created_at: now.toISOString(),
     customer_id: input.customerId,
   };
-  return { ok: true, db: { ...db, messages: [...db.messages, msg] } };
+  const notices = [...db.notices];
+  if (input.senderRole === "customer") {
+    for (const m of members.filter((row) => row.venue_id === input.venueId && row.user_id !== input.actorId)) {
+      notices.unshift(notice(m.user_id, "message_from_customer", null, now));
+    }
+  } else {
+    notices.unshift(notice(input.customerId, "message_from_venue", null, now));
+  }
+  return { ok: true, db: { ...db, messages: [...db.messages, msg], notices } };
 }
 
 export function upsertReview(

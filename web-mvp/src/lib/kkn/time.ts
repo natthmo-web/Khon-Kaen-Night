@@ -113,6 +113,11 @@ export function hoursLabel(hours: Hours | unknown, ymd: string): string {
   return windows.map((w) => `${w.open}–${w.close}`).join(", ");
 }
 
+export function hoursMissing(hours: Hours | unknown): boolean {
+  const normalized = normalizeHours(hours);
+  return !DAY_KEYS.some((day) => (normalized[day] ?? []).length > 0);
+}
+
 export function defaultNight(now: Date): { ymd: string; hm: string } {
   const ymd = bkkYmd(now);
   if (atBkk(ymd, "20:00").getTime() > now.getTime() + 15 * 60 * 1000) {
