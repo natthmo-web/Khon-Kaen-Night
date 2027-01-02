@@ -35,26 +35,25 @@ function lineIdOf(venue: Venue): string | null {
   return id.startsWith("@") || id.startsWith("~") ? id : `@${id}`;
 }
 
-export function lineChatUrl(venue: Venue, text: string): string {
+export function lineChatUrl(venue: Venue, text: string): string | null {
   const id = lineIdOf(venue);
   if (id) {
     return `https://line.me/R/oaMessage/${encodeURIComponent(id)}/?${new URLSearchParams({ text }).toString()}`;
   }
   if (venue.line_url.trim()) return venue.line_url.trim();
-  return `https://line.me/R/oaMessage/${encodeURIComponent("@khonkaennight")}/?${new URLSearchParams({ text }).toString()}`;
+  return null;
 }
 
-export function messengerChatUrl(venue: Venue, text: string): string {
+export function messengerChatUrl(venue: Venue, text: string): string | null {
   const facebook = venue.facebook_url.trim();
-  let page = "khonkaennight";
-  if (facebook) {
-    try {
-      const url = new URL(facebook);
-      const last = url.pathname.split("/").filter(Boolean).pop();
-      if (last) page = last;
-    } catch {
-      page = facebook.replace(/^@/, "");
-    }
+  if (!facebook) return null;
+  let page = facebook.replace(/^@/, "");
+  try {
+    const url = new URL(facebook);
+    const last = url.pathname.split("/").filter(Boolean).pop();
+    if (last) page = last;
+  } catch {
+    /* raw page id */
   }
   return `https://m.me/${encodeURIComponent(page)}?${new URLSearchParams({ text }).toString()}`;
 }
